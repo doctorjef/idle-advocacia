@@ -45,7 +45,7 @@ window.EXPD = (() => {
 #relo.pulsa{animation:rlPulsa .9s ease-out 2}
 @keyframes rlPulsa{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
 @media (max-height:500px){#relo{height:19px;padding:0 7px 0 5px;font-size:11px}#relo svg{width:13px;height:13px}#relo .rl-t{display:none}#hud h1 .rl-lin{gap:6px}}
-@media (min-height:501px) and (max-width:1180px) and (orientation:landscape){#relo.pl .rl-t{display:none}}
+@media (min-height:501px) and (max-width:999px) and (orientation:landscape){#relo .rl-t{display:none}}
 @media (prefers-reduced-motion:reduce){#relo.pulsa{animation:none}}
 .rl-tab{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:6px 0 10px;font-size:14px}
 .rl-tab b{font-weight:700}`;

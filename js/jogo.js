@@ -1123,8 +1123,9 @@ function comecarEvento(k) {
 }
 function terminarEvento(conta) {
   const e = evDef(); if (!e) return;
+  const nome = nomeEv(e); // 1.8: o nome antes de apagar S.ev.i (o Mutirão do INSS travava o jogo ao terminar)
   S.ev.k = null; S.ev.rest = 0; S.ev.i = -1;
-  if (conta) { S.cont.ev++; S.diam += PREMIO_EV; FX.brilho(COFRE.x, COFRE.z, 14, 1.4); SOM.diamante(); aviso('Fim do evento ' + nomeEv(e) + ': você ganhou ' + PREMIO_EV + ' diamantes! O próximo começa em ' + fmtT(S.ev.prox) + '.', 5000); }
+  if (conta) { S.cont.ev++; S.diam += PREMIO_EV; FX.brilho(COFRE.x, COFRE.z, 14, 1.4); SOM.diamante(); aviso('Fim do evento ' + nome + ': você ganhou ' + PREMIO_EV + ' diamantes! O próximo começa em ' + fmtT(S.ev.prox) + '.', 5000); }
   auraEvento(); cacheP = '';
 }
 function rodarEvento(dt) {

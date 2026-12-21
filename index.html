@@ -492,6 +492,8 @@ body.em-cena #tip,body.em-cena #painel,body.em-cena #evb,body.em-cena .hist-imp{
 #podN{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:#f5c542;color:#4a3300;font:800 11px/18px Inter,sans-serif;font-style:normal;box-shadow:0 0 0 2px var(--wine)}
 #podN[hidden]{display:none}
 @media (min-height:501px) and (max-width:1180px) and (orientation:landscape){#podT{flex:0 0 auto;min-width:40px}#podT .lj{display:none}#podT .ic{margin-right:0}}
+/* 1.8 topo do tablet deitado: botões só com ícone (decisão do Dr. Jeferson), para o nome caber inteiro e o dinheiro não encostar nos botões */
+@media (min-height:501px) and (max-width:1180px) and (orientation:landscape){#cash{white-space:nowrap;font-size:30px}.money{flex:none}.lojas{flex:none;gap:5px}.lojas button{min-width:44px;padding:4px 9px;font-size:0}.lojas button .ic{width:20px;height:20px;margin:0}#loja{font-size:14px}#loja .lj{display:none}#loja .ic{margin-right:3px}}
 @media (max-width:640px){#podT{flex:0 0 auto;min-width:32px}#podT .ic{margin-right:0;width:16px;height:16px}#podN{top:-4px;right:-4px;min-width:16px;height:16px;font-size:10px;line-height:16px;padding:0 4px}}
 /* ---------- etiquetas somem com o zoom afastado (21/12/2026); as urgentes (.urg) ficam, menores ---------- */
 #ov .lb{opacity:var(--ea,1);transition:opacity .25s}
@@ -539,25 +541,25 @@ body.em-cena #tip,body.em-cena #painel,body.em-cena #evb,body.em-cena .hist-imp{
 <script>
 if (!window.THREE) document.getElementById('carregando').textContent = 'Não foi possível carregar o 3D. Verifique a internet e abra de novo.';
 </script>
-<script src="js/dados.js?v=26"></script>
-<script src="js/opcoes.js?v=26"></script>
-<script src="js/mundo.js?v=26"></script>
-<script src="js/pessoas.js?v=26"></script>
-<script src="js/GLTFLoader.js?v=26"></script>
-<script src="js/SkeletonUtils.js?v=26"></script>
-<script src="js/visual.js?v=26"></script>
-<script src="js/icones.js?v=26"></script>
-<script src="js/som.js?v=26"></script>
-<script src="js/efeitos.js?v=26"></script>
-<script src="js/estacionamento.js?v=26"></script>
-<script src="js/historia.js?v=26"></script>
-<script src="js/jogo.js?v=26"></script>
-<script src="js/expediente.js?v=26"></script>
+<script src="js/dados.js?v=27"></script>
+<script src="js/opcoes.js?v=27"></script>
+<script src="js/mundo.js?v=27"></script>
+<script src="js/pessoas.js?v=27"></script>
+<script src="js/GLTFLoader.js?v=27"></script>
+<script src="js/SkeletonUtils.js?v=27"></script>
+<script src="js/visual.js?v=27"></script>
+<script src="js/icones.js?v=27"></script>
+<script src="js/som.js?v=27"></script>
+<script src="js/efeitos.js?v=27"></script>
+<script src="js/estacionamento.js?v=27"></script>
+<script src="js/historia.js?v=27"></script>
+<script src="js/jogo.js?v=27"></script>
+<script src="js/expediente.js?v=27"></script>
 <script>
 document.querySelectorAll('[data-ic]').forEach(e => e.insertAdjacentHTML('afterbegin', ICO[e.dataset.ic]));
 { const h = document.getElementById('hud'), f = () => document.documentElement.style.setProperty('--hudh', h.offsetHeight + 'px'); new ResizeObserver(f).observe(h); f(); }
 </script>
-<script src="js/menu.js?v=26"></script>
-<script src="js/atualizacao.js?v=26"></script>
+<script src="js/menu.js?v=27"></script>
+<script src="js/atualizacao.js?v=27"></script>
 </body>
 </html>

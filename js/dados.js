@@ -166,7 +166,7 @@ const RECEP_ITENS = [
 // com o prêmio em diamantes (pequena 50, média 100, grande 150 a 200). Quem pulou versões recebe
 // as notas e os prêmios das que faltaram, juntos. Para lançar uma versão: subir VERSAO_JOGO e
 // DATA_VERSAO e acrescentar a nota no FIM da lista (texto simples, sem emoji).
-const VERSAO_JOGO = '1.7', DATA_VERSAO = '21/12/2026';
+const VERSAO_JOGO = '1.8', DATA_VERSAO = '21/12/2026';
 const NOTAS = [
   { v: '0.6', data: '21/12/2026', premio: 150, titulo: 'Eventos, missões e conquistas', itens: [
     'Eventos de 5 minutos começam sozinhos: Semana da Conciliação, Mutirão do INSS, Plantão Judiciário e Dia do Cliente.',
@@ -268,3 +268,7 @@ NOTAS.push({ v: '1.7', data: '21/12/2026', premio: 150, titulo: 'Relógio do exp
   'Cada dia do jogo é um mês. Em dezembro vem o recesso do Judiciário: o fórum para e os processos esperam até janeiro.',
   'Com o jogo fechado, o relógio para; o ganho com o jogo fechado continua igual.',
   'O evento Plantão Judiciário agora se chama Esforço Concentrado. Três conquistas novas e a missão "Atravesse um plantão".'] });
+// nota da versão 1.8 (topo do tablet e fim do Mutirão do INSS): prêmio de 10 diamantes, decidido pelo Dr. Jeferson
+NOTAS.push({ v: '1.8', data: '21/12/2026', premio: 10, titulo: 'Topo do tablet e correção do Mutirão', itens: [
+  'No tablet deitado, os botões do topo ficam só com o desenho, como no celular: o nome do escritório cabe inteiro e o dinheiro não encosta nos botões.',
+  'Corrigido: o jogo parava quando o Mutirão do INSS terminava com o jogo aberto.'] });
