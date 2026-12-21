@@ -103,6 +103,8 @@ class Pessoa {
     this.fase = Math.random() * 6; this.t = Math.random() * 20; this.semente = Math.random() * 10;
     C.scale.setScalar(0.95 + Math.random() * 0.1);
     cena.add(g);
+    // 1.1: na qualidade Média/Ultra, troca pelo boneco 3D (js/visual.js)
+    if (typeof VISUAL !== 'undefined') VISUAL.vestir(this);
   }
   // peito, barriga, ombros, gola, gravata e lapelas
   geoTronco(cam, grav) {
@@ -185,14 +187,16 @@ class Pessoa {
   }
   roupa(camisa, gravata) {
     this.o.camisa = camisa; if (gravata) this.o.gravata = gravata;
+    if (this.M) { VISUAL.recolorir(this); return; }
     this.mTronco.geometry = this.geoTronco(camisa, this.o.gravata);
     this.mBraco.forEach(m => { m.geometry = this.geoBraco(camisa); });
     this.mAnte.forEach(m => { m.geometry = this.geoAnte(camisa); });
     this.refazer();
   }
-  remover() { cena.remove(this.g); if (this.est) this.est.geometry.dispose(); if (this.meioG) Object.values(this.meioG).forEach(g => g.dispose()); }
+  remover() { if (typeof VISUAL !== 'undefined') VISUAL.largar(this); cena.remove(this.g); if (this.est) this.est.geometry.dispose(); if (this.meioG) Object.values(this.meioG).forEach(g => g.dispose()); }
   // "estátua": de longe, quem está parado (sentado ou em pé) vira uma peça só (1 desenho em vez de 11)
   estatua(on) {
+    if (this.M) { this._e = on; VISUAL.congelar(this, on); return; } // boneco 3D: de longe só para de se mexer
     if (on === this._e) return;
     if (on && !this.est) {
       this.est = new THREE.Mesh(assar(this.corpo, this.g, o => o !== this.carga || this.carga.visible), MAT_PESSOA);
@@ -203,6 +207,7 @@ class Pessoa {
   }
   // de longe, quem anda junta tronco, braços e cabeça numa peça só (as pernas continuam andando)
   meio(on) {
+    if (this.M) return;
     const cv = this.carga.visible;
     if (on === this._m && (!on || this._mc === cv)) return;
     this._m = on; this._mc = cv;
@@ -221,6 +226,7 @@ class Pessoa {
   sombra(on) { if (this._s === on) return; this._s = on; this.g.traverse(o => { if (o.isMesh) o.castShadow = on; }); }
   // poses: sentado, digitar, martelar, andar e parado
   pose(tipo, dt) {
+    if (this.M && VISUAL.pose(this, tipo, dt)) return;
     this.fase += dt * 8.4; this.t += dt;
     const s = Math.sin(this.fase), c = Math.cos(this.fase), C = this.corpo, T = this.tronco, K = this.cabeca;
     const resp = Math.sin(this.t * 1.7 + this.semente) * 0.012; // respiração

@@ -23,6 +23,7 @@ const ICO = (() => {
     somOff: S(`<path fill="currentColor" d="M3 9h4l5-4.2v14.4L7 15H3z"/><path d="M15.5 9.2l5.5 5.6M21 9.2l-5.5 5.6" stroke="currentColor" stroke-width="2.1" ${r}/>`),
     girarE: S(`<path d="M5.2 13.5A7 7 0 1 0 7.4 7" fill="none" stroke="currentColor" stroke-width="2.4" ${r}/><path d="M3.8 3.8v4.8h4.8" fill="none" stroke="currentColor" stroke-width="2.4" ${r}/>`),
     girarD: S(`<path d="M18.8 13.5A7 7 0 1 1 16.6 7" fill="none" stroke="currentColor" stroke-width="2.4" ${r}/><path d="M20.2 3.8v4.8h-4.8" fill="none" stroke="currentColor" stroke-width="2.4" ${r}/>`),
+    raio: S(`<path d="M13.5 1.8L4.5 13.6h6.2l-1.6 8.6 9.4-12.4h-6.3z" fill="#f5c542" stroke="#a8730c" stroke-width="1.3" ${r}/><path d="M12.2 5.2l-3.6 5" stroke="#fff6c8" stroke-width="1.4" ${r}/>`),
     mais: S(`<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" ${r}/>`),
     menos: S(`<path d="M5 12h14" stroke="currentColor" stroke-width="2.6" ${r}/>`),
     // retrato do Dr. Otávio, o mentor (advogado veterano, aposentado; personagem inventado)

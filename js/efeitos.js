@@ -115,7 +115,10 @@ const FX = (() => {
     const o = new THREE.Mesh(G_NUV, m); o.position.set(x, y, z); o.scale.set(s * 1.6, s * 0.8, s); o.rotation.y = Math.random() * 3;
     o.renderOrder = 0; cena.add(o); NUVENS.push({ o, m, v: VENTO * (0.7 + Math.random() * 0.6), claro: 1 });
   });
+  // qualidade Baixa: sem nuvens
+  if (!QUAL.nuvens) NUVENS.forEach(n => { n.o.visible = false; });
   function nuvens(dt) {
+    if (!QUAL.nuvens) return;
     NUVENS.forEach(n => {
       const o = n.o; o.position.x += n.v * dt;
       if (o.position.x > 190) o.position.x = -170;
@@ -156,7 +159,7 @@ const FX = (() => {
   const COFRE_TOPO = new THREE.Vector3(COFRE.x, COFRE.y, COFRE.z);
   let ultPulso = 0;
   function moedas(x, y, z, valor) {
-    const n = Math.min(9, 3 + Math.floor(Math.log10(Math.max(1, valor)) / 1.5));
+    const n = Math.max(2, Math.round(Math.min(9, 3 + Math.floor(Math.log10(Math.max(1, valor)) / 1.5)) * QUAL.part));
     if (VIVAS.filter(p => p.tipo === 'moeda').length > 40) return;
     for (let k = 0; k < n; k++) {
       const o = pegar('moeda', () => { const m = new THREE.Mesh(G_MOEDA, M_MOEDA); m.castShadow = true; return m; });
@@ -173,6 +176,7 @@ const FX = (() => {
   }
   // confete: festa quando a sala fica pronta
   function confete(x, z, n = 70, y0 = 0) {
+    n = Math.max(8, Math.round(n * QUAL.part));
     for (let k = 0; k < n; k++) {
       const o = pegar('confete', () => new THREE.Mesh(G_CONF, CORES_CONF[0]));
       o.material = CORES_CONF[k % CORES_CONF.length];
@@ -184,6 +188,7 @@ const FX = (() => {
   // brilho dourado: subir de nível, contratar coordenador
   const OURO = lin(0xffd45a);
   function brilho(x, z, n = 12, raio = 1.6, cor, y0 = 0) {
+    n = Math.max(2, Math.round(n * QUAL.part));
     const c = cor != null ? lin(cor) : OURO;
     for (let k = 0; k < n; k++) {
       const o = pegar('estrela', () => new THREE.Sprite(new THREE.SpriteMaterial({ map: TX_ESTRELA, color: lin(0xffd45a), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
@@ -195,6 +200,7 @@ const FX = (() => {
   }
   // poeira da obra
   function poeira(x, y, z) {
+    if (Math.random() > QUAL.part) return;
     if (LIVRE.fumaca.length === 0 && VIVAS.filter(p => p.tipo === 'fumaca').length > 24) return;
     const o = pegar('fumaca', () => new THREE.Sprite(new THREE.SpriteMaterial({ map: TX_FUMACA, color: lin(0xd8cdb8), transparent: true, depthWrite: false })));
     o.position.set(x + rnd(-0.3, 0.3), y, z + rnd(-0.3, 0.3));

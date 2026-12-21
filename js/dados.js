@@ -33,7 +33,7 @@ const STARS = [
   { k: 'logi', nome: 'Dra. Bia Correia', cargo: 'Rainha da Logística', c: 300, cor: 0x2f5d9a, d: n => `Estagiários e correspondentes levam ${n + 1}× mais e andam ${10 * n}% mais rápido.` },
   { k: 'jul', nome: 'Dr. Ítalo Moura', cargo: 'Julgamento Expresso', c: 250, cor: 0x30363f, d: n => `Julgamentos ${NF1.format(1 + 0.5 * n)}× mais rápidos.` },
   { k: 'capt', nome: 'Dra. Sofia Lins', cargo: 'Captadora de Clientes', c: 400, cor: 0x4a2f6b, d: n => `Super clientes ${NF1.format(1 + 0.5 * n)}× mais frequentes, valendo até ×${10 + 2 * n}.` },
-  { k: 'plant', nome: 'Dr. Renato Dias', cargo: 'Plantão 24 horas', c: 350, cor: 0x0f4a3a, d: n => `Com o jogo fechado: conta até ${Math.min(24, 2 * (n + 1))} h e rende ${NF1.format(1 + 0.2 * n)}×.` },
+  { k: 'plant', nome: 'Dr. Renato Dias', cargo: 'Plantão 24 horas', c: 350, cor: 0x0f4a3a, d: n => `Com o jogo fechado: conta até ${Math.min(24, 2 * (n + 1))} h e rende ${NF1.format(1 + 0.2 * n)}×. No plantão (18h às 8h): +${3 * n}% de velocidade.` },
   { k: 'ouro', nome: 'Dra. Vera Brilhante', cargo: 'Caçadora de Diamantes', c: 600, cor: 0x2a8fb8, d: n => `1 diamante a cada ${Math.max(4, 20 - 2 * n)} sentenças.` },
   { k: 'poder', nome: 'Dr. Caio Ramos', cargo: 'Estrategista', c: 300, cor: 0x8a5a3a, d: n => `Poderes dos coordenadores duram ${NF1.format(1 + 0.2 * n)}× e recarregam ${6 * n}% mais rápido.` }
 ];
@@ -61,8 +61,10 @@ const proxTrab = L => [10, 30, 60, 100].find(x => x > L);
 const capProt = L => PROT.cap * L * Math.pow(1.09, L - 1);
 const capForum = L => FORUM.cap * L * Math.pow(1.09, L - 1);
 const velTrab = L => 2.4 * (1 + Math.min(L, 100) * 0.01);
-const custoN = (c0, r, L, n) => c0 * Math.pow(r, L - 1) * (Math.pow(r, n) - 1) / (r - 1);
-const maxN = (c0, r, L, cash) => Math.max(1, Math.floor(Math.log(cash * (r - 1) / (c0 * Math.pow(r, L - 1)) + 1) / Math.log(r)));
+// 1.3 (estacionamento): salas, recepção, Expedição e fórum ficam 20% mais caros (PRECO_EXTRA)
+const PRECO_EXTRA = 1.2;
+const custoN = (c0, r, L, n) => PRECO_EXTRA * c0 * Math.pow(r, L - 1) * (Math.pow(r, n) - 1) / (r - 1);
+const maxN = (c0, r, L, cash) => Math.max(1, Math.floor(Math.log(cash * (r - 1) / (PRECO_EXTRA * c0 * Math.pow(r, L - 1)) + 1) / Math.log(r)));
 const precoCoord = i => i === 0 ? 30 : SETORES[i].u * 0.5;
 // tempo de obra de cada sala nova, em segundos (a 1ª já vem pronta)
 // prazo de julgamento no fórum, em segundos (o Passe VIP e o Super Gerente encurtam)
@@ -100,7 +102,7 @@ const EV_SEG = 300, EV_PAUSA = 900, EV_PRIMEIRO = 180;
 const EVENTOS = [
   { k: 'conc', n: 'Semana da Conciliação', ic: '🤝', cor: '#2f9e6a', tx: '#fff', cor3: 0x4fe09a, curto: 'tudo 2×', d: 'Tudo o que o escritório fatura vale 2×.' },
   { k: 'inss', n: 'Mutirão do INSS', ic: '📑', cor: '#2f78c0', tx: '#fff', cor3: 0x5ab8ff, curto: 'sala 5×', d: 'A sala Previdenciária fatura 5×. Antes de ela abrir, o mutirão vale para a sua sala mais nova.' },
-  { k: 'plant', n: 'Plantão Judiciário', ic: '⚖️', cor: '#7a4fc0', tx: '#fff', cor3: 0xb07dff, curto: 'julgamentos 3×', d: 'Os juízes julgam 3× mais rápido.' },
+  { k: 'plant', n: 'Esforço Concentrado', ic: '⚖️', cor: '#7a4fc0', tx: '#fff', cor3: 0xb07dff, curto: 'julgamentos 3×', d: 'Mutirão de julgamentos: os juízes julgam 3× mais rápido.' }, // até a 1.6 se chamava "Plantão Judiciário" (a chave 'plant' fica, por causa do save)
   { k: 'cli', n: 'Dia do Cliente', ic: '🛎️', cor: '#e9a020', tx: '#3a2a00', cor3: 0xffc040, curto: 'super clientes', d: 'Super clientes chegam a toda hora.' }
 ];
 // ---------- missões diárias: 1 fácil, 1 média e 1 difícil, novas à meia-noite ----------
@@ -134,7 +136,11 @@ const CONQ = [
   { k: 'fil2', g: 'fil', a: 3, pr: 60, n: 'Rede de escritórios', d: 'Abra 3 filiais.' },
   { k: 'evt1', g: 'ev', a: 1, pr: 5, n: 'Primeiro evento', d: 'Aproveite 1 evento até o fim.' },
   { k: 'evt2', g: 'ev', a: 10, pr: 25, n: 'Figurinha carimbada', d: 'Aproveite 10 eventos até o fim.' },
-  { k: 'mis1', g: 'mis', a: 10, pr: 20, n: 'Disciplina diária', d: 'Cumpra 10 missões diárias.' }
+  { k: 'mis1', g: 'mis', a: 10, pr: 20, n: 'Disciplina diária', d: 'Cumpra 10 missões diárias.' },
+  // 1.3: estacionamento (lotes = maior número de lotes já aberto; cli = clientes atendidos)
+  { k: 'est1', g: 'lotes', a: 2, pr: 10, n: 'Mais vagas', d: 'Abra o 2º lote do estacionamento.' },
+  { k: 'est2', g: 'lotes', a: 6, pr: 50, n: 'Estacionamento completo', d: 'Abra os 6 lotes do estacionamento (30 vagas).' },
+  { k: 'est3', g: 'cli', a: 1e3, pr: 25, n: 'Casa cheia', d: 'Atenda 1.000 clientes do estacionamento.' }
 ];
 // ---------- outros ganhos de diamantes ----------
 // promoção de carreira numa área (Pleno, Sênior, Sócio…), +1 a cada 10 níveis de área, andar novo pronto e evento até o fim
@@ -154,3 +160,111 @@ const RECEP_ITENS = [
   { k: 'out', n: 'Painel na avenida', d: 'Propaganda na rua: super clientes chegam 2× mais vezes.', c: 5e7 },
   { k: 'torre', n: 'Fachada de granito', d: 'O prédio ganha fachada de granito e vidro espelhado: tudo o que o escritório fatura vale 1,5×.', c: 1e9 }
 ];
+
+// ---------- versão e notas de atualização (versão 1.0) ----------
+// Cada versão nova ganha uma nota aqui. Ela aparece UMA vez para o jogador, ao abrir a versão nova,
+// com o prêmio em diamantes (pequena 50, média 100, grande 150 a 200). Quem pulou versões recebe
+// as notas e os prêmios das que faltaram, juntos. Para lançar uma versão: subir VERSAO_JOGO e
+// DATA_VERSAO e acrescentar a nota no FIM da lista (texto simples, sem emoji).
+const VERSAO_JOGO = '1.7', DATA_VERSAO = '21/12/2026';
+const NOTAS = [
+  { v: '0.6', data: '21/12/2026', premio: 150, titulo: 'Eventos, missões e conquistas', itens: [
+    'Eventos de 5 minutos começam sozinhos: Semana da Conciliação, Mutirão do INSS, Plantão Judiciário e Dia do Cliente.',
+    'Missões do dia (fácil, média e difícil), com bônus por completar as três.',
+    '26 conquistas que dão diamantes.',
+    'A recepção cresce: níveis e itens que aumentam o faturamento.'] },
+  { v: '0.7', data: '21/12/2026', premio: 100, titulo: 'Visual mais bonito, sons e música', itens: [
+    'Bonecos novos, com rosto, penteados e terno.',
+    'Luz, reflexos, portas de vidro que abrem sozinhas e abajures acesos à noite.',
+    'Sons e música feitos no próprio jogo.'] },
+  { v: '0.8', data: '21/12/2026', premio: 200, titulo: 'O prédio que sobe', itens: [
+    'O escritório virou um prédio visto em corte: um andar para cada área do direito.',
+    'Começo pequeno: você mesmo leva a petição ao fórum, a pé.',
+    'Mesa nova a cada advogado, elevador de vidro e a cobertura dos Super Gerentes.',
+    'O Dr. Otávio, advogado aposentado, conta a história; você escolhe o nome do escritório e o seu.'] },
+  { v: '1.0', data: '21/12/2026', premio: 150, titulo: 'Menu iniciar e tela deitada', itens: [
+    'Menu ao abrir o jogo: Jogar, Opções, Qualidade e Sobre. Para voltar a ele, use o botão de menu no topo.',
+    'Três volumes separados: música, efeitos e cliques.',
+    'Qualidade Baixa, Média ou Ultra, escolhida sozinha pelo aparelho (dá para trocar).',
+    'O jogo agora é sempre deitado. Com o celular em pé, aparece o aviso para girar.',
+    'Notas como esta a cada versão nova, com diamantes de presente.'] },
+  // regra do Dr. Jeferson (21/12/2026): uma nota para cada mudança, cada uma com o prêmio que ele decidir (1.1 a 1.3: 150)
+  { v: '1.1', data: '21/12/2026', premio: 150, titulo: 'Visual elegante, carrão e heliponto', itens: [
+    'Bonecos novos em 3D, que andam, sentam à mesa e se mexem de verdade (qualidade Média e Ultra).',
+    'Fórum clássico com colunas e cúpula, árvores, postes, bancos e prédios da cidade mais elegantes.',
+    'O super cliente chega de carrão preto e para na porta do escritório.',
+    'Com 5 áreas no prédio, aparece o heliponto no telhado e alguns super clientes chegam de helicóptero.'] },
+  { v: '1.2', data: '21/12/2026', premio: 150, titulo: 'Modo história: A primeira sala', itens: [
+    'Modo história com 35 capítulos: da aprovação na OAB até Lenda do Direito.',
+    'Cada capítulo tem missões e dá 5 diamantes ao terminar.',
+    'Cenas com o Dr. Otávio, a Dona Rosa, o rival Dr. Valter Pacheco e outros personagens, com escolhas que dão bônus diferentes.',
+    'Escolha a sua vocação: ajudar as pessoas, fazer justiça ou ter o próprio negócio.',
+    'Botão "História" no topo, com o capítulo atual e as missões.'] },
+  { v: '1.3', data: '21/12/2026', premio: 150, titulo: 'O estacionamento', itens: [
+    'Os clientes agora chegam de carro e estacionam ao lado do escritório: 30 vagas em 6 lotes.',
+    'Sem vaga, o carro espera na fila; se demorar, o cliente vai embora bravo.',
+    'Satisfação dos clientes: atendimento rápido e lotes abertos fazem as petições valerem até 2,4 vezes mais.',
+    'Seis melhorias: faixas pintadas, som ambiente, cancela, outdoor, cobertura solar e manobrista.',
+    'Salas, recepção, Expedição e fórum ficaram 20% mais caros: cuide do estacionamento!'] }
+];
+// compara versões: '0.10' > '0.9' > '0.8'
+const cmpVersao = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let k = 0; k < Math.max(x.length, y.length); k++) { const d = (x[k] || 0) - (y[k] || 0); if (d) return d; } return 0; };
+
+// ---------- sentença improcedente, recurso do réu, cumprimento de sentença e tribunais ----------
+// Desenho aprovado em "Sentença e recurso - Idle Advocacia.md" (21/12/2026). Chances por lote julgado,
+// depois do tutorial: 3% improcedente, 3% o réu recorre, 3% o réu não paga (o resto paga na hora).
+// Valores sobre os honorários do lote. Tempos em segundos de julgamento (encurtam como o julgamento).
+const REC = {
+  ch: 0.03, espera: 30,                     // chance de cada caso; segundos até o coordenador decidir sozinho
+  cus: 0.10, t2: 60, p2: 0.70, x2: 1.5,     // 2ª instância: custas, tempo, chance, quanto recebe
+  t3: 180, p3: 0.50, x3: 2,                 // 3ª instância (mais 10% de custas)
+  cusCr: 0.05, pCr: 0.80, xCr: 1.3,         // contrarrazões ao recurso do réu (tempo da 2ª instância)
+  tCum: 30, pCum: 0.90, xCum: 1.2, xSemBens: 0.5, // cumprimento de sentença
+  aco: { imp: 0.40, ape: 0.75, pag: 0.80 }  // acordo na hora
+};
+// recurso de cada área: 2ª instância (r2 ao tribunal t2) e 3ª (r3 ao t3); a2/a3 = "ao"/"à"
+const REC_NOMES = [
+  { r2: 'Recurso Inominado', t2: 'Turma Recursal', a2: 'à', r3: 'Recurso Extraordinário', t3: 'STF', a3: 'ao' },
+  { r2: 'Apelação', t2: 'TJ', a2: 'ao', r3: 'Recurso Especial', t3: 'STJ', a3: 'ao' },
+  { r2: 'Recurso Ordinário', t2: 'TRT', a2: 'ao', r3: 'Recurso de Revista', t3: 'TST', a3: 'ao' },
+  { r2: 'Apelação', t2: 'TRF', a2: 'ao', r3: 'Recurso Especial', t3: 'STJ', a3: 'ao' },
+  { r2: 'Apelação', t2: 'TJ', a2: 'ao', r3: 'Recurso Especial', t3: 'STJ', a3: 'ao' },
+  { r2: 'Apelação', t2: 'TJ', a2: 'ao', r3: 'Recurso Especial', t3: 'STJ', a3: 'ao' },
+  { r2: 'Apelação', t2: 'TRF', a2: 'ao', r3: 'Recurso Especial', t3: 'STJ', a3: 'ao' },
+  { r2: 'Apelação', t2: 'TJ', a2: 'ao', r3: 'Recurso Especial', t3: 'STJ', a3: 'ao' }
+];
+CONQ.push(
+  { k: 'rec1', g: 'recG', a: 1, pr: 10, n: 'Recurso provido', d: 'Ganhe 1 recurso no tribunal.' },
+  { k: 'rec2', g: 'recG', a: 25, pr: 25, n: 'Mestre dos recursos', d: 'Ganhe 25 recursos no tribunal.' },
+  { k: 'sup1', g: 'sup3', a: 1, pr: 25, n: 'Voz nos Tribunais Superiores', d: 'Ganhe 1 recurso na 3ª instância.' }
+);
+// nota da versão 1.4 (sentença e recurso): prêmio pequeno, pedido do Dr. Jeferson
+NOTAS.push({ v: '1.4', data: '21/12/2026', premio: 15, titulo: 'Sentença improcedente e recursos', itens: [
+  'Nem toda sentença sai procedente: de vez em quando o pedido é negado, o réu recorre ou não paga.',
+  'Você decide no cartão: recorrer, fazer acordo, contrarrazões ou cumprimento de sentença.',
+  'Recursos até a 3ª instância, com o nome certo de cada área (Turma Recursal, TJ, TRF, TRT, STJ, TST e STF). Recorrer demora, mas quase sempre compensa.',
+  'Com coordenador no fórum, ele decide sozinho se você não responder em 30 segundos; com o jogo fechado, também.',
+  'Três conquistas novas e o botão "Julgar os recursos agora" por 2 diamantes.'] });
+// nota da versão 1.5 (botão "Todos os poderes"): prêmio de 10 diamantes, decidido pelo Dr. Jeferson
+NOTAS.push({ v: '1.5', data: '21/12/2026', premio: 10, titulo: 'Todos os poderes de uma vez', itens: [
+  'Botão novo no topo, com um raio: ativa de uma vez os poderes de todos os coordenadores (Mutirão, Força-tarefa e Audiência expressa).',
+  'Quem está em recarga continua em recarga; só os poderes prontos são ativados.',
+  'A bolinha no raio mostra quantos poderes estão prontos. Sem nenhum pronto, o botão fica apagado.'] });
+// nota da versão 1.6 (mensagens somem com o zoom afastado): prêmio de 10 diamantes, decidido pelo Dr. Jeferson
+NOTAS.push({ v: '1.6', data: '21/12/2026', premio: 10, titulo: 'Prédio limpo com o zoom afastado', itens: [
+  'Ao afastar o zoom, os nomes das salas, níveis, dinheiro e prazos somem aos poucos; ao aproximar bem, eles voltam.',
+  'Os avisos importantes continuam aparecendo de longe, só que menores: passo da história piscando, super cliente e andar pronto.',
+  'A etiqueta da obra saiu da frente do prédio. Para ver o tempo ou acelerar, toque na obra.'] });
+// 1.7 relógio do expediente e recesso (js/expediente.js): conquistas e nota (150 diamantes, decisão do Dr. Jeferson)
+CONQ.push(
+  { k: 'recesso1', g: 'recesso', a: 1, pr: 10, n: 'Primeiro recesso', d: 'Chegue ao recesso do Judiciário (dezembro do jogo).' },
+  { k: 'plant10', g: 'plant', a: 10, pr: 20, n: 'Plantonista', d: 'Atravesse 10 plantões (18h às 8h) com o jogo aberto.' },
+  { k: 'anos5', g: 'anos', a: 5, pr: 50, n: 'Veterano', d: 'Complete 5 anos de escritório.' }
+);
+NOTAS.push({ v: '1.7', data: '21/12/2026', premio: 150, titulo: 'Relógio do expediente e recesso', itens: [
+  'Relógio no topo, ao lado do nome do escritório, seguindo o dia e a noite do jogo. Toque nele para ver o mês e quanto falta para o recesso.',
+  'Expediente das 8h às 18h, com tudo normal. Das 18h às 8h é plantão: petições, clientes e julgamentos andam a 70%.',
+  'O Dr. Renato Dias dá +3% no plantão por nível, e a Escala de plantão, nova na Automação, sobe a noite para 85%.',
+  'Cada dia do jogo é um mês. Em dezembro vem o recesso do Judiciário: o fórum para e os processos esperam até janeiro.',
+  'Com o jogo fechado, o relógio para; o ganho com o jogo fechado continua igual.',
+  'O evento Plantão Judiciário agora se chama Esforço Concentrado. Três conquistas novas e a missão "Atravesse um plantão".'] });

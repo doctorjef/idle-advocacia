@@ -2,11 +2,15 @@
 // Teclado, moedas no cofre, martelo do juiz, subir de nível, fanfarra, diamante, sino da recepção
 // e uma música leve de fundo (acordes suaves, baixo, melodia e chocalho), que nunca se repete igual.
 // O botão de som do topo liga e desliga tudo; a escolha fica guardada à parte do jogo salvo.
+// Desde a 1.0, o menu Opções tem três volumes separados: música, efeitos e cliques (js/opcoes.js).
 const SOM = (() => {
   const CHAVE = 'idleAdvocacia.som';
   let ligado = true;
   try { ligado = localStorage.getItem(CHAVE) !== '0'; } catch (e) { }
-  let ctx = null, mestre, fxG, musG, ruido = null;
+  let ctx = null, mestre, fxG, musG, cliG, ruido = null;
+  // volumes do menu Opções (0 a 1): música, efeitos e cliques; sem o menu (OPC), ficam no máximo
+  const vol = k => (typeof OPC !== 'undefined' ? OPC.vol(k) : 1);
+  const GANHO = { fx: 0.5, mus: 0.16, cli: 0.5 };
   const AC = window.AudioContext || window.webkitAudioContext;
 
   function criar() {
@@ -15,9 +19,10 @@ const SOM = (() => {
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 4;
     mestre = ctx.createGain(); mestre.gain.value = ligado ? 1 : 0;
-    fxG = ctx.createGain(); fxG.gain.value = 0.5;
-    musG = ctx.createGain(); musG.gain.value = 0.16;
-    fxG.connect(mestre); musG.connect(mestre); mestre.connect(comp); comp.connect(ctx.destination);
+    fxG = ctx.createGain(); fxG.gain.value = GANHO.fx * vol('ve');
+    musG = ctx.createGain(); musG.gain.value = GANHO.mus * vol('vm');
+    cliG = ctx.createGain(); cliG.gain.value = GANHO.cli * vol('vc');
+    fxG.connect(mestre); musG.connect(mestre); cliG.connect(mestre); mestre.connect(comp); comp.connect(ctx.destination);
     // ruído branco (1 s), usado no teclado, no martelo e no chocalho
     ruido = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = ruido.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1;
@@ -104,7 +109,7 @@ const SOM = (() => {
     // toque nos botões: "tic" bem suave
     clique() {
       if (!pronto() || !pode('clique', 50)) return;
-      const t = ctx.currentTime; tom(1400, t, 0.04, 0.05, 'triangle', fxG, 0.002, 900);
+      const t = ctx.currentTime; tom(1400, t, 0.04, 0.05, 'triangle', cliG, 0.002, 900);
     }
   };
 
@@ -156,6 +161,8 @@ const SOM = (() => {
   return Object.assign(fx, {
     ligado: () => ligado,
     estado: () => (ctx ? ctx.state : 'sem áudio ainda'),
+    // aplica os volumes do menu Opções na hora
+    volumes() { if (!ctx) return; const t = ctx.currentTime; fxG.gain.setTargetAtTime(GANHO.fx * vol('ve'), t, 0.03); musG.gain.setTargetAtTime(GANHO.mus * vol('vm'), t, 0.03); cliG.gain.setTargetAtTime(GANHO.cli * vol('vc'), t, 0.03); },
     alternar() { definir(!ligado); if (ligado) { destravar(); setTimeout(fx.clique, 60); } return ligado; }
   });
 })();

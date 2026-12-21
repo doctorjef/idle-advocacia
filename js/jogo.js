@@ -16,27 +16,37 @@ const novo = () => ({
   jul: [], julgados: 0, diam: 0, vip: 0, superG: false, tut: 0, superCli: null,
   stars: {}, rep: 0, filial: 0, lifeTot: 0,
   auto: { pet: false, log: false, ia: false, rob: false },
-  cont: { pet: 0, niv: 0, poder: 0, scli: 0, coord: 0, salas: 0, ev: 0, mis: 0 },
+  cont: { pet: 0, niv: 0, poder: 0, scli: 0, coord: 0, salas: 0, ev: 0, mis: 0, cli: 0, lotes: 1 },
   conq: {}, mis: null,
   rec: { lvl: 1, itens: {} },
+  // estacionamento (js/estacionamento.js): lotes abertos, melhorias e satisfação dos clientes
+  est: { lotes: 1, itens: {}, sat: 100, atend: 0, perd: 0 },
   ev: { k: null, rest: 0, prox: EV_PRIMEIRO, i: -1, ult: null },
   // nomes escolhidos pelo jogador e capítulos da história já contados
-  nome: '', adv: '', trat: 'Dr.', hist: {}
+  nome: '', adv: '', trat: 'Dr.', hist: {},
+  // última versão cuja nota de atualização o jogador já viu (jogo novo: a atual, sem nota)
+  notas: VERSAO_JOGO
 });
 // melhorias de automação (compradas com honorários)
 const AUTO = [
   { k: 'pet', n: 'Peticionamento eletrônico', d: 'Todas as petições ficam 25% mais rápidas.', c: 5e3 },
   { k: 'log', n: 'Protocolo digital', d: 'Estagiários e correspondentes andam 25% mais rápido e levam 50% a mais por viagem.', c: 2e4 },
+  { k: 'plt', n: 'Escala de plantão', d: 'No plantão (18h às 8h), o escritório trabalha a 85% em vez de 70%.', c: 5e4 }, // 1.7 (js/expediente.js)
   { k: 'ia', n: 'Assistente com IA', d: 'Os poderes dos coordenadores duram o dobro e recarregam 2× mais rápido.', c: 1e5 },
   { k: 'rob', n: 'Robô de distribuição', d: 'Todo andar novo já nasce com coordenador: nada de toque.', c: 5e5 }
 ];
 const fmtD = x => x < 1e6 ? Math.floor(x).toLocaleString('pt-BR') : fmt(x);
 const st = k => (S.stars && S.stars[k]) || 0;
-const multG = () => (1 + 0.1 * S.rep) * Math.pow(2, S.filial) * (1 + st('honor'));
+const multG = () => (1 + 0.1 * S.rep) * Math.pow(2, S.filial) * (1 + st('honor')) * (window.ESTAC ? ESTAC.mult(S) : 1);
 let semEv = false;
 const evK = k => !semEv && S.ev && S.ev.k === k;
+// 1.7 relógio do expediente (js/expediente.js): plantão a 70% e recesso; com o jogo fechado (semEv) não conta
+const velExp = () => !semEv && window.EXPD ? EXPD.vel() : 1;
+const velExpJ = () => !semEv && window.EXPD ? EXPD.velJul() : 1;
 const multEv = i => (evK('conc') ? 2 : 1) * (evK('inss') && i === S.ev.i ? 5 : 1);
-const valorEf = (i, L) => valorPeca(i, L) * multG() * multEv(i) * (S.rec && S.rec.itens.torre ? 1.5 : 1);
+// modo história (js/historia.js): vocação e impulso das escolhas
+const multH = () => window.HIST ? HIST.mult() : 1;
+const valorEf = (i, L) => valorPeca(i, L) * multG() * multEv(i) * (S.rec && S.rec.itens.torre ? 1.5 : 1) * multH();
 // o que a recepção já liberou
 const forumAberto = () => S.rec.lvl >= REC_FORUM;
 const expAberta = () => S.rec.lvl >= REC_EXP;
@@ -45,17 +55,17 @@ let ritmoC = 0;
 const itRec = k => !!(S.rec && S.rec.itens[k]);
 const nRecep = L => (L >= REC_BALCAO) + (L >= 50) + (L >= 100);
 const proxRecep = L => [REC_BALCAO, 50, 100].find(x => x > L);
-const consulta = L => Math.max(1, ritmoC * 0.06) * (1 + 0.02 * (L - 1)) * (itRec('cafe') ? 1.5 : 1) * (itRec('aqua') ? 2 : 1);
-const intervaloCli = L => Math.max(1, Math.max(2.5, 9 - Math.log10(S.life + 10)) / ((1 + 0.01 * Math.min(L, 200)) * (itRec('totem') ? 1.3 : 1))) * (L < REC_BALCAO ? 2 : 1);
-const fatorSuper = L => (1 + 0.5 * st('capt')) * (itRec('tv') ? 1.5 : 1) * (itRec('out') ? 2 : 1) * (1 + 0.002 * Math.min(L, 250));
+const consulta = L => Math.max(1, ritmoC * 0.06) * (1 + 0.02 * (L - 1)) * (itRec('cafe') ? 1.5 : 1) * (itRec('aqua') ? 2 : 1) * (window.HIST ? HIST.multCons() : 1);
+const intervaloCli = L => Math.max(1, Math.max(2.5, 9 - Math.log10(S.life + 10)) / ((1 + 0.01 * Math.min(L, 200)) * (itRec('totem') ? 1.3 : 1))) * (L < REC_BALCAO ? 2 : 1) / velExp();
+const fatorSuper = L => (1 + 0.5 * st('capt')) * (itRec('tv') ? 1.5 : 1) * (itRec('out') ? 2 : 1) * (1 + 0.002 * Math.min(L, 250)) * (window.ESTAC ? ESTAC.fatorSuper() : 1);
 const tetoOff = () => Math.min(24 * 3600, TETO_OFF * (1 + st('plant')));
 const repGanho = () => Math.floor(Math.sqrt(S.life / 1e6));
-const prazoEf = (i, L) => prazo(i, L) * (S.auto.pet ? 0.75 : 1) / (1 + 0.25 * st('prazo'));
+const prazoEf = (i, L) => prazo(i, L) * (S.auto.pet ? 0.75 : 1) / (1 + 0.25 * st('prazo')) / velExp();
 const velEf = L => velTrab(L) * (S.auto.log ? 1.25 : 1) * (1 + 0.1 * st('logi'));
-const capP = L => capProt(L) * (S.auto.log ? 1.5 : 1) * multG() * (1 + st('logi')) * (evK('conc') ? 2 : 1);
-const capF = L => capForum(L) * (S.auto.log ? 1.5 : 1) * multG() * (1 + st('logi')) * (evK('conc') ? 2 : 1);
-const velJulBase = () => (S.vip > Date.now() ? 2 : 1) * (S.superG ? 1.5 : 1) * (1 + 0.5 * st('jul'));
-const velJul = () => velJulBase() * (ativo(S.forum) ? 2 : 1) * (evK('plant') ? 3 : 1);
+const capP = L => capProt(L) * (S.auto.log ? 1.5 : 1) * multG() * (1 + st('logi')) * (evK('conc') ? 2 : 1) * multH();
+const capF = L => capForum(L) * (S.auto.log ? 1.5 : 1) * multG() * (1 + st('logi')) * (evK('conc') ? 2 : 1) * multH();
+const velJulBase = () => (S.vip > Date.now() ? 2 : 1) * (S.superG ? 1.5 : 1) * (1 + 0.5 * st('jul')) * (window.HIST ? HIST.multJul() : 1);
+const velJul = () => velJulBase() * (ativo(S.forum) ? 2 : 1) * (evK('plant') ? 3 : 1) * velExpJ();
 const ativo = u => Date.now() < u.ab.u;
 // a próxima obra de andar: a área de cima precisa da 4ª mesa e a Expedição precisa existir
 const podeObra = () => S.n < 8 && !S.obra && nAdv(S.set[S.n - 1].lvl) >= 4 && expAberta();
@@ -74,6 +84,17 @@ function por(el, x, y, z, vis = true) {
   if (vis) { V.set(x, y, z).project(cam); vis = V.z < 1 && Math.abs(V.x) < 1.15 && Math.abs(V.y) < 1.15; }
   if (vis !== el._v) { el.style.display = vis ? '' : 'none'; el._v = vis; }
   if (vis) el.style.transform = `translate(${((V.x + 1) / 2 * W).toFixed(1)}px,${((1 - V.y) / 2 * H).toFixed(1)}px)`;
+}
+// as etiquetas somem aos poucos quando o zoom se afasta (pedido de 21/12/2026: "só deixa bem perto mesmo").
+// Conta quantos andares cabem na altura da tela: até ETQ_PERTO aparecem inteiras; de ETQ_LONGE para cima, somem.
+// As urgentes (classe 'urg': passo da história piscando, super cliente, andar pronto…) ficam, só que menores.
+const ETQ_PERTO = 2.6, ETQ_LONGE = 3.6;
+let etqA = -1;
+function etqZoom() {
+  const andares = 2 * CAM.d * Math.tan(cam.fov * Math.PI / 360) / AND;
+  const a = Math.round(20 * Math.max(0, Math.min(1, (ETQ_LONGE - andares) / (ETQ_LONGE - ETQ_PERTO)))) / 20;
+  if (a === etqA) return; etqA = a;
+  OV.style.setProperty('--ea', a); OV.classList.toggle('longe', a < 0.5); OV.classList.toggle('sumiu', a === 0);
 }
 const txt = (el, s) => { if (el._t !== s) { el._t = s; el.textContent = s; } };
 const htm = (el, s) => { if (el._h !== s) { el._h = s; el.innerHTML = ico(s); } };
@@ -119,7 +140,7 @@ const COORD = { set: [], prot: null, forum: null };
 // valor de uma petição pronta (com o super cliente, se for desta área)
 function valorPeticao(i, x, y, z) {
   let v = valorEf(i, S.set[i].lvl);
-  if (S.superCli && S.superCli.i === i) { v *= S.superCli.m; pop('Super cliente ×' + S.superCli.m + '!', x, y + 2.6, z, 'pop tap'); S.superCli = null; S.cont.scli++; }
+  if (S.superCli && S.superCli.i === i) { v *= S.superCli.m; pop('Super cliente ×' + S.superCli.m + '!', x, y + 2.6, z, 'pop tap urg'); S.superCli = null; S.cont.scli++; }
   S.cont.pet++;
   return v;
 }
@@ -280,24 +301,29 @@ class Correspondente {
 const ROUPAS = [0x8a5a4a, 0x6a8a7a, 0xc8b28a, 0x3d405b, 0x7a6044, 0x5d4f6a, 0x9a4040, 0x4f7f8a, 0xd8d2c6, 0x2a3a4a];
 const CALCAS = [0x2a3a5a, 0x3b3b3b, 0x6b5b45, 0x24476b, 0x4a4a4a];
 const sorte = a => a[Math.floor(Math.random() * a.length)];
+// de: cliente que vem do estacionamento (js/estacionamento.js): sai do carro, vai ao balcão e volta ao carro
 class Cliente {
-  constructor(vip) {
+  constructor(vip, de) {
     const esq = Math.random() < 0.5, x0 = esq ? -34 : 54, x1 = esq ? 54 : -34, zc = esq ? CALC_IDA : CALC_VOLTA;
     this.vip = vip;
     this.p = vip ? new Pessoa({ camisa: 0x1c1f24, calca: 0x1c1f24, pele: sorte(PELES), cabelo: sorte(CABELOS), gravata: 0xc9a227, carga: 'maleta' })
       : new Pessoa({ camisa: sorte(ROUPAS), calca: sorte(CALCAS), pele: sorte(PELES), cabelo: sorte(CABELOS) });
-    if (vip) { this.p.carga.visible = true; this.lb = etq('pw sg'); this.lb.inn.textContent = 'Super cliente'; }
-    this.ag = new Agente(this.p, x0, zc, vip ? 2.0 : 1.4 + Math.random() * 0.4, 0);
+    if (vip) { this.p.carga.visible = true; this.lb = etq('pw sg'); this.lb.classList.add('urg'); this.lb.inn.textContent = 'Super cliente'; }
+    this.ag = de ? new Agente(this.p, de.x, de.z, de.vel, 0) : new Agente(this.p, x0, zc, vip ? 2.0 : 1.4 + Math.random() * 0.4, 0);
     this.fim = false;
-    this.ag.ir([{ x: PORTA_X, z: zc }, { x: PORTA_X, z: 7.9 }, { x: PORTA_X, z: 6.3 }, { x: 8.9, z: 3.8, w: 1.8, fn: () => {
+    if (de) this.ag.ir([...de.ida]);
+    this.ag.ir([...(de ? [] : [{ x: PORTA_X, z: zc }]), { x: PORTA_X, z: 7.9 }, { x: PORTA_X, z: 6.3 }, { x: 8.9, z: 3.8, w: de ? de.w : 1.8, fn: () => {
+      if (de) de.pago();
       this.ag.olhar(8.9, 2);
       if (vip) {
         const i = Math.floor(Math.random() * S.n), m = 5 + Math.floor(Math.random() * (6 + 2 * st('capt'))) + (itRec('letr') ? 1 + Math.floor(Math.random() * 5) : 0);
         S.superCli = { i, m };
-        pop('Super cliente! A próxima petição de ' + SETORES[i].n + ' vale ×' + m, 8.9, 3.0, 3.8, 'pop tap'); SOM.sino();
+        pop('Super cliente! A próxima petição de ' + SETORES[i].n + ' vale ×' + m, 8.9, 3.0, 3.8, 'pop tap urg'); SOM.sino();
       } else if (S.tut >= 3) ganhar(consulta(S.rec.lvl), 8.9, 2.2, 3.6);
     } },
-      { x: PORTA_X, z: 6.3 }, { x: PORTA_X, z: 7.9 }, { x: PORTA_X, z: esq ? CALC_VOLTA : CALC_IDA }, { x: x1, z: esq ? CALC_VOLTA : CALC_IDA, fn: () => { this.fim = true; } }]);
+      { x: PORTA_X, z: 6.3 }, { x: PORTA_X, z: 7.9 }, ...(de ? [...de.volta.slice(0, -1), { ...de.volta[de.volta.length - 1], fn: () => { this.fim = true; de.fim(); } }]
+        : [{ x: PORTA_X, z: esq ? CALC_VOLTA : CALC_IDA }, { x: x1, z: esq ? CALC_VOLTA : CALC_IDA, fn: () => { this.fim = true; } }])]);
+    if (vip && typeof VISUAL !== 'undefined') VISUAL.vipChega(this); // 1.1: o super cliente chega de carrão (js/visual.js)
   }
   upd(dt) { this.ag.passo(dt); if (this.lb) por(this.lb, this.ag.x, 2.3, this.ag.z); }
   remover() { this.p.remover(); if (this.lb) this.lb.remove(); }
@@ -327,7 +353,8 @@ class Carro {
     this.r = sorte(ROTAS_CARRO); this.k = 1; this.x = this.r[0].x; this.z = this.r[0].z;
     this.vmax = 6 + Math.random() * 3; this.v = this.vmax;
     const g = this.g = new THREE.Group();
-    const m = new THREE.Mesh(geoCarro(sorte([0x9a2a2a, 0x2c4a6e, 0xc8c8c8, 0xeeeeee, 0x2a2e34, 0x3f6f5f, 0x6a6a72])), MAT_V); m.castShadow = true; g.add(m);
+    const cor = sorte([0x9a2a2a, 0x2c4a6e, 0xc8c8c8, 0xeeeeee, 0x2a2e34, 0x3f6f5f, 0x6a6a72]);
+    const m = new THREE.Mesh((typeof VISUAL !== 'undefined' && VISUAL.geoCarro(cor)) || geoCarro(cor), MAT_V); m.castShadow = true; g.add(m); // 1.1: carro baixado, se houver
     FX.farol(g); g.position.set(this.x, 0, this.z); g.rotation.y = Math.atan2(-(this.r[1].z - this.z), this.r[1].x - this.x); cena.add(g);
   }
   upd(dt, gente) {
@@ -335,7 +362,8 @@ class Carro {
     const ux = dx / (d || 1), uz = dz / (d || 1);
     // olha 6 m à frente: se a faixa tem gente e o carro ainda não entrou nela, para
     const frente = naFaixa(this.x + ux * 5.5, this.z + uz * 5.5) || naFaixa(this.x + ux * 3, this.z + uz * 3);
-    const alvo = gente && frente && !naFaixa(this.x, this.z) ? 0 : this.vmax;
+    const vipFrente = typeof VISUAL !== 'undefined' && VISUAL.obstaculo(this.x + ux * 7.5, this.z + uz * 7.5); // 1.1: carrão parado à frente
+    const alvo = (gente && frente && !naFaixa(this.x, this.z)) || vipFrente ? 0 : this.vmax;
     this.v += (alvo - this.v) * Math.min(1, dt * 4);
     const st = this.v * dt;
     if (d <= st) { this.x = a.x; this.z = a.z; this.k++; if (this.k >= this.r.length) return false; }
@@ -532,16 +560,139 @@ function ganhar(v, x, y, z) {
   if (x !== undefined) pop('+' + R(v), x, y, z);
 }
 function sentenca(v) {
+  // depois do tutorial, às vezes (REC.ch para cada caso) a sentença pede uma decisão do jogador
+  const x = S.tut >= 9 ? Math.random() : 1;
+  if (x < 3 * REC.ch) return novaDecisao(x < REC.ch ? 'imp' : x < 2 * REC.ch ? 'ape' : 'pag', v);
+  creditar(v, 'Sentença procedente!');
+  if (S.tut <= 2 && S.tut >= 0 && S.tut < 3) { S.tut = 3; if (!window.HIST) fala('Sua primeira sentença! Os honorários caíram no cofre da recepção. Agora toque na sua sala e em “Melhorar”: a petição sai mais rápido e vale mais.', 9000); }
+}
+// honorários de uma sentença paga (ou de um recurso ganho): conta como sentença
+function creditar(v, t, cls = 'pop tap') {
   ganhar(v, COFRE.x, COFRE.y + 0.8, COFRE.z);
-  pop('Sentença procedente!', 28.3, 4.6, 5, 'pop tap'); SOM.martelo();
+  pop(t, 28.3, 4.6, 5, cls); SOM.martelo();
   FX.moedas(28.3, 3.4, 4.6, v);
   S.julgados++;
   if (S.julgados % Math.max(4, 20 - 2 * st('ouro')) === 0) { S.diam++; pop('+1 💎', 28.3, 5.6, 5); SOM.diamante(); }
-  if (S.tut <= 2 && S.tut >= 0 && S.tut < 3) { S.tut = 3; fala('Sua primeira sentença! Os honorários caíram no cofre da recepção. Agora toque na sua sala e em “Melhorar”: a petição sai mais rápido e vale mais.', 9000); }
+}
+
+// ---------- sentença improcedente, recurso do réu, cumprimento de sentença e tribunais ----------
+// Desenho em "Sentença e recurso - Idle Advocacia.md". As decisões esperam num cartão (S.dec); com
+// coordenador no fórum, sem resposta em REC.espera segundos, ele aplica a escolha padrão. Os processos
+// nos tribunais ficam em S.trib (até a 3ª instância). Com o jogo fechado, vale a escolha padrão.
+const TRIB = () => S.trib || (S.trib = []), DEC = () => S.dec || (S.dec = []);
+const nomesRec = a => REC_NOMES[a] || REC_NOMES[1];
+const pctR = p => Math.round(p * 100) + '%';
+const PADRAO = { imp: 'rec', neg2: 'rec', ape: 'cr', pag: 'cum' };
+const pausaRec = () => document.body.classList.contains('em-cena') || $('dlg').open || ($('menu') && !$('menu').hidden);
+function novaDecisao(k, v, a = Math.floor(Math.random() * Math.max(1, S.n)), g = 0) {
+  const d = { k, v, a, g, t: 0 }; DEC().push(d);
+  if (k !== 'neg2') { pop({ imp: 'Sentença improcedente!', ape: 'O réu recorreu!', pag: 'O réu não pagou!' }[k], 28.3, 4.6, 5, 'pop tap urg'); SOM.martelo(); }
+  // a primeira improcedência vira cena, e esse primeiro recurso é sempre ganho
+  if (k === 'imp' && marco('improc1')) {
+    d.g = 1;
+    const falas = [['marina', 'Julgo improcedente o pedido. As provas não convenceram este juízo.', 'forum'],
+      ['otavio', 'Calma, {voce}. Sentença ruim não é o fim da linha: a gente recorre ao tribunal.'],
+      ['otavio', 'O recurso tem custas e leva um tempo, mas quase sempre compensa: se o tribunal reverter, os honorários vêm maiores.'],
+      ['otavio', 'Escolha no cartão: recorrer, fazer acordo ou não recorrer. Este primeiro eu acompanho de perto.']];
+    if (window.HIST && HIST.cena) HIST.cena(falas); else mentorJanela('Sentença improcedente', '<p>Calma: sentença ruim não é o fim da linha. Dá para <b>recorrer ao tribunal</b>. O recurso tem custas e leva um tempo, mas quase sempre compensa: se o tribunal reverter, os honorários vêm maiores.</p><p>Escolha no cartão: recorrer, fazer acordo ou não recorrer.</p>', [['Entendi', 'ok']]);
+  }
+  cartao();
+}
+// aplica uma escolha; devolve [o que aconteceu, valor recebido na hora]
+function aplicarRec(d, o) {
+  const v = d.v, N = nomesRec(d.a), custas = f => { const c = Math.min(Math.max(0, S.cash), f * v); S.cash -= c; };
+  const sobe = (k, s) => TRIB().push({ k, v, a: d.a, g: d.g || 0, r: s, t: s });
+  if (o === 'rec' && d.k === 'neg2') { custas(REC.cus); sobe('i3', REC.t3); return [N.r3 + ' enviado ' + N.a3 + ' ' + N.t3, 0]; }
+  if (o === 'rec') { custas(REC.cus); sobe('i2', REC.t2); return ['Recurso enviado ' + N.a2 + ' ' + N.t2, 0]; }
+  if (o === 'cr') { custas(REC.cusCr); sobe('cr', REC.t2); return ['Contrarrazões enviadas ' + N.a2 + ' ' + N.t2, 0]; }
+  if (o === 'cum') { sobe('cum', REC.tCum); return ['Cumprimento de sentença iniciado', 0]; }
+  if (o === 'aco') return ['Acordo fechado', (REC.aco[d.k] || 0) * v];
+  return ['Processo encerrado', 0];
+}
+function decidir(o, auto) {
+  const d = DEC().shift(); if (!d) return;
+  const [t, g] = aplicarRec(d, o);
+  if (g > 0) { ganhar(g, COFRE.x, COFRE.y + 0.8, COFRE.z); FX.moedas(28.3, 3.4, 4.6, g); }
+  pop(t + '!', 28.3, 4.6, 5, 'pop tap');
+  if (auto) aviso('O coordenador do fórum decidiu: ' + t.charAt(0).toLowerCase() + t.slice(1) + '.', 3500);
+  cacheP = ''; cartao();
+}
+// resultado no tribunal: f = quanto recebe (sobre o lote), ok = ganhou o recurso, prox = nova decisão
+function resolverRec(p) {
+  const x = Math.random(), N = nomesRec(p.a);
+  if (p.k === 'i2') return p.g || x < REC.p2 ? { f: REC.x2, ok: 1, m: N.t2 + ': recurso provido!' } : { f: 0, m: N.t2 + ': recurso negado', prox: 'neg2' };
+  if (p.k === 'i3') return x < REC.p3 ? { f: REC.x3, ok: 1, sup: 1, m: N.t3 + ': recurso provido!' } : { f: 0, m: N.t3 + ': recurso negado' };
+  if (p.k === 'cr') return x < REC.pCr ? { f: REC.xCr, ok: 1, m: N.t2 + ': sentença mantida!' } : { f: 0, m: N.t2 + ': sentença reformada' };
+  return x < REC.pCum ? { f: REC.xCum, m: 'Cumprimento de sentença: pago!' } : { f: REC.xSemBens, m: 'Devedor sem bens: recebeu a metade' };
+}
+function contarRec(r) {
+  if (!r.ok) return;
+  S.cont.recG = (S.cont.recG || 0) + 1;
+  if (r.sup) S.cont.sup3 = (S.cont.sup3 || 0) + 1;
+}
+function fimTrib(p) {
+  const r = resolverRec(p);
+  if (r.f > 0) creditar(r.f * p.v, r.m, 'pop tap urg'); else { pop(r.m, 28.3, 4.6, 5, 'pop tap urg'); SOM.martelo(); }
+  contarRec(r);
+  if (r.ok && marco('rec1')) fala('Dr. Otávio: recurso provido! Viu? Quando dá para recorrer, quase sempre vale a pena.', 8000);
+  if (r.sup && marco('sup1')) {
+    if (window.HIST && HIST.cena) HIST.cena([['otavio', 'Vitória na 3ª instância, {voce}! Pouca gente chega lá. Os honorários vieram em dobro.']]);
+    else fala('Dr. Otávio: vitória na 3ª instância! Pouca gente chega lá. Os honorários vieram em dobro.', 9000);
+  }
+  if (r.prox) novaDecisao(r.prox, p.v, p.a);
+  cacheP = '';
+}
+// a cada quadro: tribunais andando e o coordenador decidindo sozinho
+let recSeg = -1;
+function rodarRec(dt) {
+  const T = TRIB();
+  if (T.length) { const vj = velJul(); for (let k = T.length - 1; k >= 0; k--) { const p = T[k]; p.r -= dt * vj; if (p.r <= 0) { T.splice(k, 1); fimTrib(p); } } }
+  const d = DEC()[0];
+  if (!d) { if (!CARD.hidden) cartao(); return; }
+  if (CARD.hidden) cartao();
+  if (!pausaRec()) d.t += dt;
+  if (S.forum.mgr && d.t >= REC.espera) return decidir(PADRAO[d.k], true);
+  const s = S.forum.mgr ? Math.max(0, Math.ceil(REC.espera - d.t)) : -2;
+  if (s !== recSeg) { recSeg = s; txt(CARD.querySelector('.rcs-a'), s >= 0 ? 'Sem resposta, o coordenador escolhe a 1ª opção em ' + s + ' s' : 'Esperando a sua decisão'); }
+}
+// com o jogo fechado: escolha padrão em tudo; devolve o que aconteceu nos tribunais
+function recOffline(segs) {
+  const o = { g: 0, n: 0, ok: 0 };
+  DEC().splice(0).forEach(d => { const [, g] = aplicarRec(d, PADRAO[d.k]); o.g += g; });
+  const T = TRIB(), vj = velJulBase(); T.forEach(p => { p.r -= segs * vj; });
+  for (let n = 0; n < 1000; n++) {
+    const i = T.findIndex(p => p.r <= 0); if (i < 0) break;
+    const p = T.splice(i, 1)[0], r = resolverRec(p);
+    o.n++; contarRec(r); if (r.ok) o.ok++;
+    if (r.f > 0) { o.g += r.f * p.v; S.julgados++; }
+    if (r.prox) { const c = Math.min(Math.max(0, S.cash), REC.cus * p.v); S.cash -= c; T.push({ k: 'i3', v: p.v, a: p.a, g: 0, r: REC.t3 + p.r, t: REC.t3 }); }
+  }
+  return o;
+}
+// o cartão de decisão (canto da tela, sem travar o jogo)
+const CARD = document.createElement('section');
+CARD.id = 'rcs'; CARD.hidden = true; CARD.setAttribute('aria-live', 'polite'); CARD.setAttribute('aria-label', 'Decisão do processo');
+$('app').appendChild(CARD);
+CARD.addEventListener('click', e => { const b = e.target.closest('button[data-o]'); if (b) { if (SOM.clique) SOM.clique(); decidir(b.dataset.o); } });
+function cartao() {
+  const d = DEC()[0]; CARD.hidden = !d; recSeg = -1; if (!d) return;
+  const N = nomesRec(d.a), v = d.v, n = DEC().length;
+  const c = {
+    imp: ['Sentença improcedente', `O juiz negou o pedido. Recorrer ${N.a2} ${N.t2} (${N.r2}): ${pctR(REC.p2)} de chance de receber ${R(REC.x2 * v)}, em cerca de 1 minuto.`,
+      [['rec', 'Recorrer', 'custas ' + R(REC.cus * v)], ['aco', 'Acordo', R(REC.aco.imp * v) + ' agora'], ['nao', 'Não recorrer', 'encerra']]],
+    neg2: [N.t2 + ' negou o recurso', `Ainda dá para ir ${N.a3} ${N.t3} (${N.r3}, 3ª instância): ${pctR(REC.p3)} de chance de receber ${R(REC.x3 * v)}, em cerca de 3 minutos.`,
+      [['rec', 'Recorrer ' + N.a3 + ' ' + N.t3, 'custas ' + R(REC.cus * v)], ['nao', 'Encerrar', 'sem custo']]],
+    ape: ['O réu recorreu', `A sentença foi procedente, mas o réu levou o caso ${N.a2} ${N.t2} (${N.r2}). Contrarrazões: ${pctR(REC.pCr)} de chance de manter e receber ${R(REC.xCr * v)}.`,
+      [['cr', 'Contrarrazões', 'custam ' + R(REC.cusCr * v)], ['aco', 'Acordo', R(REC.aco.ape * v) + ' agora']]],
+    pag: ['O réu não pagou', `Cumprimento de sentença: recebe ${R(REC.xCum * v)}, com a multa e os honorários, em cerca de 30 segundos (pequeno risco de o devedor não ter bens).`,
+      [['cum', 'Cumprimento de sentença', 'sem custo'], ['aco', 'Acordo com desconto', R(REC.aco.pag * v) + ' agora']]]
+  }[d.k];
+  CARD.innerHTML = `<div class="rcs-t"><b>${c[0]}</b><span>${esc(SETORES[d.a].n)} · ${R(v)}${n > 1 ? ' · mais ' + (n - 1) + ' na fila' : ''}</span></div><p>${c[1]}</p>`
+    + `<div class="rcs-b">${c[2].map((b, j) => `<button type="button" data-o="${b[0]}" class="${j ? 'hire' : 'up'}"><b>${b[1]}</b><small>${b[2]}</small></button>`).join('')}</div><small class="rcs-a"></small>`;
 }
 function pop(t, x, y, z, cls = 'pop') {
   if (POPS.length > 14) { const o = POPS.shift(); o.el.remove(); }
-  const el = etq(cls); el.inn.innerHTML = ico(esc(t));
+  const el = etq(cls); el.inn.innerHTML = ico(esc(t)); if (/\burg\b/.test(cls)) el.classList.add('urg');
   POPS.push({ el, x, y, z, t: 0 });
 }
 
@@ -636,7 +787,7 @@ function melhorar() {
     let d = 0; const novas = RECEP_MARCOS.filter(m => L0 < m[0] && a.u.lvl >= m[0]);
     novas.forEach(m => { d += m[2]; });
     syncAgentes(true); syncRecepcao(true);
-    if (d) { S.diam += d; FX.confete(7.75, 3.5, 50); SOM.fanfarra(); faixa('Recepção nova!', novas[novas.length - 1][1]); pop(novas[novas.length - 1][1] + '! +' + d + ' 💎', 7.75, 3.4, 3.5, 'pop tap'); }
+    if (d) { S.diam += d; FX.confete(7.75, 3.5, 50); SOM.fanfarra(); faixa('Recepção nova!', novas[novas.length - 1][1]); pop(novas[novas.length - 1][1] + '! +' + d + ' 💎', 7.75, 3.4, 3.5, 'pop tap urg'); }
     capitulosRecep(L0, a.u.lvl);
   } else syncAgentes(true);
   if (sel.k === 'set') {
@@ -646,7 +797,7 @@ function melhorar() {
     const x = i ? 9 : 14.5, y = yA(i);
     if (d > 0) {
       S.diam += d;
-      pop(r1 > r0 ? `Promoção a ${carreira(a.u.lvl).nome}! +${d} 💎` : `+${d} 💎`, x, y + 3.2, 4, 'pop tap');
+      pop(r1 > r0 ? `Promoção a ${carreira(a.u.lvl).nome}! +${d} 💎` : `+${d} 💎`, x, y + 3.2, 4, 'pop tap urg');
       if (r1 > r0) { FX.confete(x, 3, 40, y); SOM.fanfarra(); faixa('Promoção!', SETORES[i].n + ': ' + carreira(a.u.lvl).nome); aviso(`Promoção! Os advogados de ${SETORES[i].n} agora são ${carreira(a.u.lvl).nome}. +${d} diamantes.`, 4000); }
     }
     const m0 = nAdv(L0), m1 = nAdv(a.u.lvl);
@@ -664,9 +815,9 @@ function melhorar() {
 // novidades da recepção contadas pelo mentor
 function capitulosRecep(L0, L1) {
   const cruzou = x => L0 < x && L1 >= x;
-  if (cruzou(REC_FORUM) && marco('cor')) setTimeout(() => mentorJanela('Chegou o correspondente!', `<p>Agora você tem um <b>correspondente</b>. É ele quem leva as petições ao fórum: você só peticiona e deixa a petição na mesinha de apoio da sua sala.</p><p>Toque no fórum para mandá-lo, ou contrate um coordenador para o fórum e ele vai sozinho.</p>`, [['Entendi', 'ok']]), 600);
+  if (cruzou(REC_FORUM) && !window.HIST && marco('cor')) setTimeout(() => mentorJanela('Chegou o correspondente!', `<p>Agora você tem um <b>correspondente</b>. É ele quem leva as petições ao fórum: você só peticiona e deixa a petição na mesinha de apoio da sua sala.</p><p>Toque no fórum para mandá-lo, ou contrate um coordenador para o fórum e ele vai sozinho.</p>`, [['Entendi', 'ok']]), 600);
   if (cruzou(REC_BALCAO) && marco('rec1')) fala('A recepção ganhou balcão e recepcionista. Vão entrar mais clientes, e cada consulta rende honorários.', 8000);
-  if (cruzou(REC_EXP) && marco('exp')) setTimeout(() => mentorJanela('Expedição e estagiário!', `<p>O escritório ganhou <b>Expedição</b> e o primeiro <b>estagiário</b>. Ele recolhe as petições nas mesas de apoio (de elevador, quando houver andares) e deixa na Expedição para o correspondente.</p><p>Com isso dá para crescer: quando o Juizado tiver a <b>4ª mesa</b> (nível ${NIVEL_4MESA}), começa a obra do 1º andar.</p>`, [['Vamos crescer', 'ok']]), 600);
+  if (cruzou(REC_EXP) && !window.HIST && marco('exp')) setTimeout(() => mentorJanela('Expedição e estagiário!', `<p>O escritório ganhou <b>Expedição</b> e o primeiro <b>estagiário</b>. Ele recolhe as petições nas mesas de apoio (de elevador, quando houver andares) e deixa na Expedição para o correspondente.</p><p>Com isso dá para crescer: quando o Juizado tiver a <b>4ª mesa</b> (nível ${NIVEL_4MESA}), começa a obra do 1º andar.</p>`, [['Vamos crescer', 'ok']]), 600);
 }
 function brilhoSel() {
   if (!sel) return;
@@ -680,7 +831,21 @@ function contratar() {
   S.cash -= a.hire; a.u.mgr = true; S.cont.coord++; syncCoord(); brilhoSel(); SOM.fanfarra(); faixa('Coordenador contratado!', 'Agora trabalha sozinho');
   if (marco('coord1')) fala('Bom coordenador vale ouro: senta na cadeira dele e faz a equipe trabalhar sozinha, até com o jogo fechado.', 8000);
 }
-function poder() { const a = alvoSel(); if (!a || !a.u.mgr) return; const now = Date.now(); if (now < a.u.ab.c) return; S.cont.poder++; a.u.ab.u = now + PODER_MS * (S.auto.ia ? 2 : 1) * (1 + 0.2 * st('poder')); a.u.ab.c = now + RECARGA_MS * (S.auto.ia ? 0.5 : 1) * (1 - 0.06 * st('poder')); SOM.nivel(); brilhoSel(); }
+function poderUm(u) { const now = Date.now(); S.cont.poder++; u.ab.u = now + PODER_MS * (S.auto.ia ? 2 : 1) * (1 + 0.2 * st('poder')); u.ab.c = now + RECARGA_MS * (S.auto.ia ? 0.5 : 1) * (1 - 0.06 * st('poder')); }
+function poder() { const a = alvoSel(); if (!a || !a.u.mgr) return; if (Date.now() < a.u.ab.c) return; poderUm(a.u); SOM.nivel(); brilhoSel(); }
+// botão "Todos os poderes": quem está em recarga (ou já ativo) fica como está; quem está pronto ativa
+function coordsPoder() { const l = []; for (let i = 0; i < S.n; i++) l.push([S.set[i], 'set', i]); if (expAberta()) l.push([S.prot, 'prot']); if (forumAberto()) l.push([S.forum, 'forum']); return l.filter(c => c[0].mgr); }
+const poderPronto = (u, now = Date.now()) => now >= u.ab.c && now >= u.ab.u;
+function poderTodos() {
+  const cs = coordsPoder(), prontos = cs.filter(c => poderPronto(c[0]));
+  if (!prontos.length) return aviso(cs.length ? 'Nenhum poder pronto agora: todos estão em recarga ou já ativos.' : 'Contrate um coordenador para usar os poderes.', 3000);
+  prontos.forEach(([u, k, i]) => {
+    poderUm(u);
+    if (k === 'set') FX.brilho(i ? 9 : 14.5, 3, 14, 2.2, null, yA(i)); else if (k === 'prot') FX.brilho(2.25, 3.5, 14, 1.8); else FX.brilho(28.3, 5.4, 14, 2.6, null, 0.45);
+  });
+  SOM.nivel(); cacheP = '';
+  aviso(prontos.length === 1 ? '1 poder ativado: 2× mais rápido!' : prontos.length + ' poderes ativados: 2× mais rápido!', 3000);
+}
 const obraFrac = () => S.obra ? Math.max(0, Math.min(1, 1 - (S.obra.fim - Date.now()) / S.obra.total)) : 0;
 function abrirAndar() {
   const d = SETORES[S.n]; if (!d || !podeObra() || S.cash < d.u) return;
@@ -708,10 +873,10 @@ function checarObra(animar) {
   syncAgentes(animar);
   if (animar) {
     nascer(SALAS[i].g, 1.2, 'y');
-    pop('Andar pronto! +' + PREMIO_SALA + ' 💎', 9, yA(i) + 3, 5, 'pop tap');
+    pop('Andar pronto! +' + PREMIO_SALA + ' 💎', 9, yA(i) + 3, 5, 'pop tap urg');
     FX.confete(9, 3.5, 70, yA(i)); FX.brilho(9, 3.5, 18, 3, null, yA(i)); SOM.fanfarra(); faixa(ANDAR_NOME(i) + ' pronto!', SETORES[i].n);
     irPara(9, yA(i) + 1.5);
-    if (CAPITULOS[i] && marco('cap' + i)) setTimeout(() => mentorJanela(ANDAR_NOME(i) + ': ' + SETORES[i].n, CAPITULOS[i](), [['Continuar', 'ok']]), 1500);
+    if (CAPITULOS[i] && !window.HIST && marco('cap' + i)) setTimeout(() => mentorJanela(ANDAR_NOME(i) + ': ' + SETORES[i].n, CAPITULOS[i](), [['Continuar', 'ok']]), 1500);
   }
   if (sel && sel.k === 'abrir') selecionar({ k: 'set', i });
 }
@@ -807,9 +972,9 @@ function painel() {
   } else if (sel.k === 'prot' || sel.k === 'forum') {
     const P = sel.k === 'prot', u = P ? S.prot : S.forum, cfg = P ? PROT : FORUM, L = u.lvl;
     const b = botoes(u, cfg.c, R_LOG, cfg.hire, sel.k), L2 = L + b.n, cap = P ? capProt : capForum, pt = proxTrab(L);
-    h = `<div class="ph"><div><h2>${P ? 'Expedição' : 'Fórum'}</h2><span class="lv">Nível ${L}</span><p class="sb">${P ? 'Os estagiários recolhem as petições nas mesas de apoio de cada andar (de elevador) e trazem para a Expedição.' : 'Os correspondentes levam os processos ao fórum. O juiz julga e, quando sai a sentença, os honorários caem no cofre.'}</p></div><button class="x" id="pX">Fechar</button></div>
-      <div class="st">${estat(P ? 'Estagiários' : 'Correspondentes', nTrab(L), pt ? '+1 no nível ' + pt : '')}${estat('Leva por viagem', R(cap(L)), '→ ' + R(cap(L2)))}${estat('Velocidade', NF2.format(velEf(L)) + ' m/s', '→ ' + NF2.format(velEf(L2)) + ' m/s')}${estat('Ritmo máximo', R(P ? ritmoProt() : ritmoForum()) + '/s', u.mgr ? 'automático' : 'só quando você toca')}${P ? '' : estat('Prazo de julgamento', seg(JUL_SEG / velJulBase()), S.vip > Date.now() || S.superG ? 'acelerado' : 'Passe VIP e Super Gerente aceleram') + estat('Em julgamento', R(S.jul.reduce((a, l) => a + l.v, 0)), S.jul.length + (S.jul.length === 1 ? ' processo' : ' processos'))}</div>
-      <div class="bt">${u.mgr ? '' : `<button class="act" id="pT"><small>Mandar agora</small><b>${P ? 'Buscar petições' : 'Levar ao fórum'}</b></button>`}${b.h}${!P && S.jul.length ? `<button class="dia" id="dJ" ${S.diam < 2 ? 'disabled' : ''}><small>Sair todas as sentenças agora</small><b>2 diamantes</b></button>` : ''}</div>`;
+    h = `<div class="ph"><div><h2>${P ? 'Expedição' : 'Fórum'}</h2><span class="lv">Nível ${L}</span><p class="sb">${P ? 'Os estagiários recolhem as petições nas mesas de apoio de cada andar (de elevador) e trazem para a Expedição.' : 'Os correspondentes levam os processos ao fórum. O juiz julga e, quando sai a sentença, os honorários caem no cofre. De vez em quando a sentença é improcedente, o réu recorre ou não paga: aí você decide no cartão, e o caso pode subir aos tribunais (até a 3ª instância).'}</p></div><button class="x" id="pX">Fechar</button></div>
+      <div class="st">${estat(P ? 'Estagiários' : 'Correspondentes', nTrab(L), pt ? '+1 no nível ' + pt : '')}${estat('Leva por viagem', R(cap(L)), '→ ' + R(cap(L2)))}${estat('Velocidade', NF2.format(velEf(L)) + ' m/s', '→ ' + NF2.format(velEf(L2)) + ' m/s')}${estat('Ritmo máximo', R(P ? ritmoProt() : ritmoForum()) + '/s', u.mgr ? 'automático' : 'só quando você toca')}${P ? '' : estat('Prazo de julgamento', seg(JUL_SEG / velJulBase()), S.vip > Date.now() || S.superG ? 'acelerado' : 'Passe VIP e Super Gerente aceleram') + estat('Em julgamento', R(S.jul.reduce((a, l) => a + l.v, 0)), S.jul.length + (S.jul.length === 1 ? ' processo' : ' processos')) + (S.trib && S.trib.length ? estat('Nos tribunais', R(S.trib.reduce((a, p) => a + p.v, 0)), S.trib.length + (S.trib.length === 1 ? ' processo' : ' processos') + ' em recurso') : '')}</div>
+      <div class="bt">${u.mgr ? '' : `<button class="act" id="pT"><small>Mandar agora</small><b>${P ? 'Buscar petições' : 'Levar ao fórum'}</b></button>`}${b.h}${!P && S.jul.length ? `<button class="dia" id="dJ" ${S.diam < 2 ? 'disabled' : ''}><small>Sair todas as sentenças agora</small><b>2 diamantes</b></button>` : ''}${!P && S.trib && S.trib.length ? `<button class="dia" id="dR" ${S.diam < 2 ? 'disabled' : ''}><small>Julgar os recursos agora</small><b>2 diamantes</b></button>` : ''}</div>`;
   } else if (sel.k === 'abrir' && S.obra) {
     const d = SETORES[S.obra.i], falta = (S.obra.fim - Date.now()) / 1000, pr = 100 * obraFrac();
     h = `<div class="ph"><div><h2>Obra do ${ANDAR_NOME(S.obra.i)}: ${d.n}</h2><p class="sb">Os pedreiros estão levantando o andar novo. Cada toque na obra adianta 1 segundo.</p></div><button class="x" id="pX">Fechar</button></div>
@@ -846,6 +1011,8 @@ function painel() {
       <div class="bt"><button class="up" id="fA" ${pode ? '' : 'disabled'}><small>${pode ? 'Abrir filial em' : S.n < 4 ? 'Precisa ter 4 áreas (até o 3º andar)' : 'Precisa faturar ' + R(1e6) + ' nesta cidade'}</small><b>${cidade(S.filial + 1).replace('Filial ', '')}</b></button></div>`;
   } else if (sel.k === 'recep') h = painelRecep();
   else if (sel.k === 'missoes') h = painelMissoes();
+  else if (sel.k === 'hist' && window.HIST) h = HIST.painel();
+  else if (sel.k === 'est' && window.ESTAC) h = ESTAC.painel();
   if (h && !curto && !fech && /^(set|prot|forum|recep)$/.test(sel.k)) h = h.replace('<div class="st">', pbuy() + '<div class="st">').replace('<button class="x" id="pX">Fechar</button>', '<span class="xs"><button class="x" id="pMenos">Menos</button><button class="x" id="pX">Fechar</button></span>');
   if (h !== cacheP) { el.innerHTML = ico(h); cacheP = h; }
   if (el.hidden) el.hidden = false;
@@ -873,7 +1040,7 @@ function avancarTut() {
   if (S.tut === 5 && S.set[0].mgr) S.tut = 6;
   if (S.tut === 6 && S.forum.mgr) {
     S.tut = 9;
-    if (marco('tutOk')) { S.diam += 10; mentorJanela('Muito bem!', `<p>O ${esc(S.nome || 'escritório')} já funciona sozinho, até com o jogo fechado. De presente, você ganhou <b>10 diamantes</b>.</p><p>${proximosPassos()}</p>`, [['Continuar', 'ok']]); }
+    if (marco('tutOk')) { S.diam += 10; if (!window.HIST) mentorJanela('Muito bem!', `<p>O ${esc(S.nome || 'escritório')} já funciona sozinho, até com o jogo fechado. De presente, você ganhou <b>10 diamantes</b>.</p><p>${proximosPassos()}</p>`, [['Continuar', 'ok']]); }
   }
 }
 function proximosPassos() {
@@ -885,6 +1052,7 @@ function proximosPassos() {
 }
 // abertura: o mentor se apresenta e o jogador escolhe os nomes
 function abertura() {
+  if (window.HIST) return HIST.abertura();
   const ex = ['Silva & Associados', 'Escritório Central', 'Advocacia Horizonte', 'Souza Advocacia'][Math.floor(Math.random() * 4)];
   mentorJanela('Bem-vindo, doutor(a)!', `<p>Olá! Eu sou o <b>Dr. Otávio</b>. Advoguei por quarenta anos nesta cidade e hoje estou aposentado. Vi seu nome na lista dos aprovados da OAB e vim ajudar você a começar.</p>
     <label class="campo">Nome do escritório<input id="nEsc" maxlength="28" autocomplete="off" value="${esc(S.nome || '')}" placeholder="Ex.: ${ex}"></label>
@@ -910,7 +1078,8 @@ function aplicarNomes() {
 function dica() {
   if (Date.now() < avisoAte) return [avisoTxt];
   if (Date.now() < falaAte) return [falaTxt, null, true];
-  if (S.tut < 9) { const p = passoTut(); if (p) return ['Passo ' + (S.tut + 1) + ' de ' + TUT_TOTAL + ' · ' + p[0], p[1], true]; }
+  if (window.HIST) { const p = HIST.passo(true); if (p) return p; }
+  else if (S.tut < 9) { const p = passoTut(); if (p) return ['Passo ' + (S.tut + 1) + ' de ' + TUT_TOTAL + ' · ' + p[0], p[1], true]; }
   if (forumAberto() && !S.forum.mgr && COR.some(c => c.tem()) && COR.every(e => e.st === 'casa')) return [expAberta() ? 'Os processos chegaram na Expedição. Toque no fórum para o correspondente protocolar.' : 'Petição pronta na mesa de apoio! Toque no fórum para o correspondente levar.', () => { irForum(); tocarForum(); }];
   if (expAberta() && !S.prot.mgr && proxSala(0) >= 0 && EST.every(e => e.st === 'casa')) return ['Petição pronta nas mesas de apoio! Toque na Expedição para o estagiário buscar.', () => { irPara(3, 2.5); tocarProt(); }];
   if (expAberta() && S.prot.mgr === false && S.cash >= PROT.hire) return ['Contrate um coordenador para a Expedição: os estagiários passam a buscar sozinhos.', () => { irPara(3, 2.5); selecionar({ k: 'prot' }); }];
@@ -920,6 +1089,7 @@ function dica() {
   const salas = S.set.slice(0, S.n).reduce((a, u) => a + u.pile, 0);
   if (expAberta() && S.prot.mgr && salas > capP(S.prot.lvl) * nTrab(S.prot.lvl) * 3) return ['Gargalo na Expedição: petições paradas nas mesas de apoio. Melhore a Expedição.', () => { irPara(3, 2.5); selecionar({ k: 'prot' }); }];
   if (forumAberto() && S.forum.mgr && (expAberta() ? S.exp : S.set[0].pile) > capF(S.forum.lvl) * nTrab(S.forum.lvl) * 3) return ['Gargalo no fórum: processos parados. Melhore o fórum.', () => { irForum(); selecionar({ k: 'forum' }); }];
+  if (window.HIST) { const p = HIST.passo(false); if (p) return p; }
   return [''];
 }
 
@@ -939,14 +1109,14 @@ function auraEvento() {
   FX.evento(e.cor3, a);
 }
 function comecarEvento(k) {
-  const ops = EVENTOS.filter(e => e.k !== S.ev.ult), e = k ? EVENTOS.find(x => x.k === k) : sorte(ops);
+  const ops = EVENTOS.filter(e => e.k !== S.ev.ult && !(e.k === 'plant' && window.EXPD && EXPD.recesso())), e = k ? EVENTOS.find(x => x.k === k) : sorte(ops);
   S.ev.k = e.k; S.ev.rest = EV_SEG; S.ev.ult = e.k;
   S.ev.i = e.k === 'inss' ? (S.n > 3 ? 3 : S.n - 1) : -1;
   auraEvento();
   const b = $('evb'); b.classList.remove('novo'); void b.offsetWidth; b.classList.add('novo');
   aviso(e.ic + ' Começou: ' + nomeEv(e) + '! ' + e.d + ' Por 5 minutos. Fique até o fim e ganhe ' + PREMIO_EV + ' 💎.', 7000);
   const [x, y, z] = e.k === 'inss' ? areaAura(S.ev.i) : e.k === 'plant' ? [28.3, 0.45, 5.6] : [7.75, 0, 3.5];
-  pop(e.ic + ' ' + nomeEv(e) + '!', x, y + 3.4, z, 'pop tap');
+  pop(e.ic + ' ' + nomeEv(e) + '!', x, y + 3.4, z, 'pop tap urg');
   FX.brilho(x, z, 18, 2.6, e.cor3, y); SOM.fanfarra(); faixa(e.ic + ' ' + nomeEv(e), e.curto + ' por 5 minutos');
   if (e.k === 'inss' || e.k === 'plant') irPara(x, y + 2);
   cacheP = '';
@@ -986,9 +1156,11 @@ const MIS = {
   coord: { t: () => 'Contrate um coordenador', a: [1, 1, 1], ok: faltaCoord },
   fat: { t: n => 'Fature ' + R(n), a: [300, 900, 2400], x: ritmoJogo, ok: () => S.forum.mgr && (!expAberta() || S.prot.mgr) },
   sala: { t: () => 'Comece a obra de um andar novo', s: 'Conta quando a obra começa.', a: [1, 1, 1], ok: () => podeObra() && SETORES[S.n].u <= maleta() },
-  ev: { t: () => 'Aproveite um evento até o fim', s: 'Fique no jogo até o relógio do evento acabar.', a: [1, 1, 1] }
+  ev: { t: () => 'Aproveite um evento até o fim', s: 'Fique no jogo até o relógio do evento acabar.', a: [1, 1, 1] },
+  // 1.7: conta em S.cont.plant (js/expediente.js), quando o relógio passa das 8h depois de um plantão com o jogo aberto
+  plant: { t: () => 'Atravesse um plantão', s: 'Fique no jogo das 18h às 8h do relógio do topo (cerca de 5 minutos).', a: [1, 1, 1] }
 };
-const TIERS = [['pet', 'niv', 'sent', 'coord', 'poder'], ['pet', 'niv', 'sent', 'scli', 'fat', 'ev', 'poder'], ['pet', 'sent', 'fat', 'sala', 'scli', 'niv']];
+const TIERS = [['pet', 'niv', 'sent', 'coord', 'poder'], ['pet', 'niv', 'sent', 'scli', 'fat', 'ev', 'poder', 'plant'], ['pet', 'sent', 'fat', 'sala', 'scli', 'niv']];
 function novasMissoes() {
   const usados = [];
   const lista = TIERS.map((ops, t) => {
@@ -1016,7 +1188,7 @@ function receberBonus() {
 // ---------- conquistas ----------
 const valConq = g => g === 'pet' ? S.cont.pet : g === 'sent' ? S.julgados : g === 'fat' ? (S.lifeTot || 0) : g === 'salas' ? S.n
   : g === 'car' ? Math.max(...S.set.slice(0, S.n).map(u => u.lvl)) : g === 'star' ? STARS.filter(s => st(s.k)).length
-  : g === 'fil' ? S.filial : g === 'ev' ? S.cont.ev : S.cont.mis;
+  : g === 'fil' ? S.filial : g === 'ev' ? S.cont.ev : (S.cont[g] || 0);
 function receberConq(k) {
   const c = CONQ.find(x => x.k === k); if (!c || S.conq[k] !== 1) return;
   S.conq[k] = 2; S.diam += c.pr; SOM.diamante(); aviso('+' + c.pr + ' diamantes!'); cacheP = '';
@@ -1081,11 +1253,14 @@ const CHIP_FOR = etq('chip', '', 'button'); CHIP_FOR.inn.onclick = () => selecio
 const CHIP_REC = etq('chip', '', 'button'); CHIP_REC.inn.onclick = () => selecionar({ k: 'recep' });
 const CHIP_COB = etq('chip lock', '', 'button'); CHIP_COB.inn.onclick = () => selecionar({ k: 'stars' });
 const JUL_LB = etq('tm jul', '<b></b><i><u></u></i>');
+const TRIB_LB = etq('tm trib', '<b></b><i><u></u></i>');
 const PL = SETORES.map(() => etq('pl'));
 const PL_EXP = etq('pl');
 function etiquetas() {
-  const alvoTut = S.tut < 9 ? (passoTut() || [])[2] : null;
-  [CHIP_EXP, CHIP_FOR, CHIP_REC].forEach(c => c.inn.classList.toggle('pulse', c === alvoTut));
+  const alvoTut = window.HIST ? chipDe(HIST.alvo()) : S.tut < 9 ? (passoTut() || [])[2] : null;
+  [CHIP_EXP, CHIP_FOR, CHIP_REC, ...(window.ESTAC ? [ESTAC.chip] : [])].forEach(c => c.inn.classList.toggle('pulse', c === alvoTut));
+  if (window.ESTAC) ESTAC.quadro();
+  [...CHIPS, CHIP_EXP, CHIP_FOR, CHIP_REC, ...(window.ESTAC ? [ESTAC.chip] : [])].forEach(c => { const u = c.inn.classList.contains('pulse'); if (c._u !== u) { c._u = u; c.classList.toggle('urg', u); } });
   for (let i = 0; i < 8; i++) {
     const e = CHIPS[i], u = S.set[i];
     if (i < S.n) {
@@ -1099,7 +1274,7 @@ function etiquetas() {
     } else { por(e, 0, 0, 0, false); por(PL[i], 0, 0, 0, false); }
   }
   // obra / próximo andar
-  if (S.obra) { htm(CHIP_OBRA.inn, `<b>Obra: ${ANDAR_NOME(S.obra.i)} · ${SETORES[S.obra.i].n}</b><span>Pronto em ${relogio((S.obra.fim - Date.now()) / 1000)}</span><em>Toque para acelerar</em>`); CHIP_OBRA.inn.className = 'chip lock'; por(CHIP_OBRA, 9, yA(S.obra.i) + 2.9, 7.6); }
+  if (S.obra) por(CHIP_OBRA, 0, 0, 0, false); // obra em andamento: sem etiqueta (pedido de 21/12/2026); o tempo fica no balão de cima
   else if (S.n < 8) {
     const pode = podeObra(), din = pode && S.cash >= SETORES[S.n].u;
     htm(CHIP_OBRA.inn, pode ? `<b>Próximo andar: ${SETORES[S.n].n}</b><span>Começar a obra por ${R(SETORES[S.n].u)}</span>` : `<b>🔒 ${ANDAR_NOME(S.n)}: ${SETORES[S.n].n}</b><span>${nAdv(S.set[S.n - 1].lvl) < 4 ? '4ª mesa em ' + SETORES[S.n - 1].n + ' (nível ' + NIVEL_4MESA + ')' : 'Expedição: recepção no nível ' + REC_EXP}</span>`);
@@ -1108,13 +1283,19 @@ function etiquetas() {
   } else por(CHIP_OBRA, 0, 0, 0, false);
   htm(CHIP_EXP.inn, expAberta() ? `<b>Expedição</b><span>Nível ${S.prot.lvl}${S.prot.mgr ? ' · automático' : ''}</span>` : `<b>🔒 Expedição</b><span>Recepção nível ${REC_EXP}</span>`);
   CHIP_EXP.inn.classList.toggle('lock', !expAberta()); por(CHIP_EXP, 2.25, 3.05, 6.9);
-  htm(CHIP_FOR.inn, `<b>Fórum</b><span>${forumAberto() ? 'Nível ' + S.forum.lvl + (S.forum.mgr ? ' · automático' : '') : 'Correspondente no nível ' + REC_FORUM + ' da recepção'}</span>${S.jul.length ? `<em>${S.jul.length} em julgamento</em>` : ''}`); por(CHIP_FOR, 28.3, 8.2, 4.6);
+  htm(CHIP_FOR.inn, `<b>Fórum</b><span>${forumAberto() ? 'Nível ' + S.forum.lvl + (S.forum.mgr ? ' · automático' : '') : 'Correspondente no nível ' + REC_FORUM + ' da recepção'}</span>${S.jul.length ? `<em>${S.jul.length} em julgamento</em>` : ''}${S.trib && S.trib.length ? `<em class="sc">${S.trib.length} nos tribunais</em>` : ''}`); por(CHIP_FOR, 28.3, 8.2, 4.6);
   if (S.jul.length) {
     const l = S.jul.reduce((a, b) => a.rest < b.rest ? a : b), vj = velJul();
-    txt(JUL_LB.inn.firstChild, 'Julgamento ' + relogio(l.rest / vj) + (vj > 1 ? ' · ' + NF1.format(vj) + '×' : ''));
+    txt(JUL_LB.inn.firstChild, !vj ? 'Recesso · ' + S.jul.length + (S.jul.length === 1 ? ' processo esperando' : ' processos esperando') : 'Julgamento ' + relogio(l.rest / vj) + (vj > 1 ? ' · ' + NF1.format(vj) + '×' : vj < 1 ? ' · plantão' : ''));
     JUL_LB.inn.lastChild.firstChild.style.width = (100 * (1 - l.rest / l.total)).toFixed(0) + '%';
     por(JUL_LB, 28.3, 4.4, 5.6);
   } else por(JUL_LB, 0, 0, 0, false);
+  if (S.trib && S.trib.length) {
+    const p = S.trib.reduce((a, b) => a.r < b.r ? a : b), n = S.trib.length;
+    txt(TRIB_LB.inn.firstChild, 'Tribunais ' + (velJul() ? relogio(p.r / velJul()) : 'em recesso') + ' · ' + n + (n === 1 ? ' processo' : ' processos'));
+    TRIB_LB.inn.lastChild.firstChild.style.width = (100 * (1 - p.r / p.t)).toFixed(0) + '%';
+    por(TRIB_LB, 28.3, 5.5, 5.6);
+  } else por(TRIB_LB, 0, 0, 0, false);
   if (COORD.sg) por(COORD.sg.lb, 24.6, 2.6, 5.9);
   htm(CHIP_REC.inn, `<b>Recepção</b><span>Nível ${S.rec.lvl}</span>`); por(CHIP_REC, 7.75, 3.05, 6.9);
   { const n = STARS.filter(s => st(s.k)).length; htm(CHIP_COB.inn, n ? `<b>Cobertura dos Super Gerentes</b><span>${n} de ${STARS.length} contratados</span>` : '<b>Cobertura dos Super Gerentes</b><span>Contrate com diamantes</span>'); CHIP_COB.inn.className = n ? 'chip' : 'chip lock'; por(CHIP_COB, n ? 9 : 15.2, n ? yCob() + 3.0 : yA(TOPO) + 2.4, n ? 6.9 : 2, n || S.tut >= 9); }
@@ -1132,12 +1313,14 @@ function etiquetas() {
 const PITCH = 0.17;
 const CAM = { tx: 9, ty: 4, d: 40, vy: 0, vx: 0 };
 function posCam() {
-  cam.position.set(CAM.tx, CAM.ty + Math.sin(PITCH) * CAM.d, 3.5 + Math.cos(PITCH) * CAM.d);
+  // sobre o estacionamento (à esquerda do prédio) a câmera inclina para mostrar as vagas de cima
+  const pt = PITCH + 0.42 * Math.min(1, Math.max(0, (-6 - CAM.tx) / 14));
+  cam.position.set(CAM.tx, CAM.ty + Math.sin(pt) * CAM.d, 3.5 + Math.cos(pt) * CAM.d);
   cam.lookAt(CAM.tx, CAM.ty, 3.5);
 }
 // a câmera não desce além da calçada (de longe, o térreo fica embaixo na tela)
 const limY = () => { const hv = CAM.d * Math.tan(cam.fov * Math.PI / 360); return [Math.max(1.4, Math.min(hv - 6.5, yA(TOPO) + 2.5)), Math.max(yA(TOPO) + 2.5, 1.4)]; };
-function limitar() { const [a, b] = limY(); CAM.tx = Math.max(-8, Math.min(40, CAM.tx)); CAM.ty = Math.max(a, Math.min(b, CAM.ty)); CAM.d = Math.max(9, Math.min(120, CAM.d)); }
+function limitar() { const [a, b] = limY(); CAM.tx = Math.max(window.ESTAC ? -48 : -8, Math.min(40, CAM.tx)); CAM.ty = Math.max(a, Math.min(b, CAM.ty)); CAM.d = Math.max(9, Math.min(120, CAM.d)); }
 let irAlvo = null;
 // no celular em pé o prédio já cabe na largura: só sobe e desce (o fórum ainda desliza para o lado)
 const irPara = (x, y) => { if (W / H < 0.9 && x < 19) x = 8.2; const [a, b] = limY(); irAlvo = { x, y: Math.max(a, Math.min(b, y)) }; };
@@ -1211,6 +1394,10 @@ function acao(e) {
   if (id === 'stars') return selecionar({ k: 'stars' });
   if (id === 'irRec') { irRec(); return selecionar({ k: 'recep' }); }
   if (id === 'mis') { abaMis = 'dia'; return selecionar({ k: 'missoes' }); }
+  if (id === 'histB') return selecionar({ k: 'hist' });
+  if (id === 'podT') return poderTodos();
+  if (window.ESTAC && ESTAC.acao(id)) { cacheP = ''; return; }
+  if (/^h[RI]_/.test(id) && window.HIST && HIST.acao(id)) { cacheP = ''; return; }
   if (id === 'mA_dia' || id === 'mA_conq') { abaMis = id.slice(3); cacheP = ''; return painel(); }
   if (id.startsWith('mR_')) return receberMissao(+id.slice(3));
   if (id === 'mB') return receberBonus();
@@ -1229,7 +1416,7 @@ function acao(e) {
       const [x, z] = STAR_POS[STARS.indexOf(s)]; FX.brilho(x, z, 12, 1.4, null, yCob());
       if (!n) irPara(9, yCob() + 1.5);
       SOM.fanfarra(); faixa(n ? s.nome + ': nível ' + (n + 1) : 'Bem-vindo, ' + s.nome + '!', '★ ' + s.cargo); cacheP = '';
-      if (primeiro && marco('cob')) fala('Que honra: um Super Gerente! Eles ficam na cobertura do prédio e acompanham você para sempre, até nas filiais.', 8000);
+      if (primeiro && !window.HIST && marco('cob')) fala('Que honra: um Super Gerente! Eles ficam na cobertura do prédio e acompanham você para sempre, até nas filiais.', 8000);
     }
     return;
   }
@@ -1238,6 +1425,7 @@ function acao(e) {
   if (id.startsWith('ri_')) { const x = RECEP_ITENS.find(y => 'ri_' + y.k === id); if (x && !itRec(x.k) && S.cash >= x.c) { S.cash -= x.c; S.rec.itens[x.k] = 1; syncRecepcao(true); SOM.fanfarra(); aviso(x.n + ' instalado! ' + x.d, 4000); cacheP = ''; } return; }
   if (id.startsWith('a_')) { const a = AUTO.find(x => 'a_' + x.k === id); if (a && !S.auto[a.k] && S.cash >= a.c) { S.cash -= a.c; S.auto[a.k] = true; SOM.fanfarra(); faixa('Automação instalada!', a.n); if (a.k === 'rob') for (let i = 0; i < S.n; i++) S.set[i].mgr = true; syncCoord(); cacheP = ''; } return; }
   if (id === 'dO') { const c = custoObraD(); if (S.obra && S.diam >= c) { S.diam -= c; S.obra.fim = Date.now(); } return; }
+  if (id === 'dR') { if (S.trib && S.trib.length && S.diam >= 2) { S.diam -= 2; S.trib.forEach(p => { p.r = 0; }); } return; }
   if (id === 'dJ') { if (S.jul.length && S.diam >= 2) { S.diam -= 2; S.jul.forEach(l => { l.rest = 0; }); } return; }
   if (id === 'tut') { S.tut = Math.min(S.tut, 3); if (S.tut >= 3 && S.set[0].lvl >= 2) S.tut = 4; selecionar(null); return mentorJanela('Como funciona', `<p>É assim que o dinheiro entra:</p><ol class="passos"><li><b>Peticionar:</b> toque na sala e o advogado trabalha até o prazo acabar.</li><li><b>Levar ao fórum:</b> no começo é você mesmo; depois, o correspondente.</li><li><b>Sentença:</b> o juiz julga e os honorários caem no cofre.</li><li><b>Crescer:</b> a recepção libera as contratações; cada advogado novo ganha uma mesa; a 4ª mesa libera a obra do próximo andar.</li></ol>`, [['Entendi', 'ok']]); }
   if (id === 'lV') { S.vip = Math.max(Date.now(), S.vip) + 30 * 864e5; cacheP = ''; return; }
@@ -1264,12 +1452,12 @@ document.addEventListener('click', e => { if (e.detail === 0 && e.target.closest
 // ---------- filial: o prédio recomeça do térreo ----------
 function abrirFilial() {
   const g = repGanho(); if (S.n < 4 || g < 1) return;
-  const fica = { diam: S.diam, vip: S.vip, superG: S.superG, stars: S.stars, rep: S.rep + g, filial: S.filial + 1, lifeTot: S.lifeTot, julgados: S.julgados, buy: S.buy, tut: 9, cont: S.cont, conq: S.conq, mis: S.mis, ev: S.ev, nome: S.nome, adv: S.adv, trat: S.trat, hist: S.hist };
+  const fica = { diam: S.diam, vip: S.vip, superG: S.superG, stars: S.stars, rep: S.rep + g, filial: S.filial + 1, lifeTot: S.lifeTot, julgados: S.julgados, buy: S.buy, tut: 9, cont: S.cont, conq: S.conq, mis: S.mis, ev: S.ev, nome: S.nome, adv: S.adv, trat: S.trat, hist: S.hist, hist2: S.hist2, notas: S.notas, expd: S.expd };
   limparTudo(); S = Object.assign(novo(), fica); S.cash = 10 * multG();
   salvar(); syncAgentes(); selecionar(null); aplicarNomes(); enquadrar();
   FX.confete(9, 3, 70); FX.confete(14.5, 3, 40);
-  pop('Nova filial: ' + cidade(S.filial).replace('Filial ', '') + '!', 9, 3.4, 5, 'pop tap'); SOM.fanfarra(); faixa('Nova filial!', cidade(S.filial).replace('Filial ', ''));
-  setTimeout(() => mentorJanela('Uma filial em ' + cidade(S.filial).replace('Filial ', '') + '!', `<p>Quem diria! O prédio recomeça do térreo, mas agora tudo rende muito mais. Os Super Gerentes vieram com você.</p>`, [['Vamos lá', 'ok']]), 1200);
+  pop('Nova filial: ' + cidade(S.filial).replace('Filial ', '') + '!', 9, 3.4, 5, 'pop tap urg'); SOM.fanfarra(); faixa('Nova filial!', cidade(S.filial).replace('Filial ', ''));
+  if (!window.HIST) setTimeout(() => mentorJanela('Uma filial em ' + cidade(S.filial).replace('Filial ', '') + '!', `<p>Quem diria! O prédio recomeça do térreo, mas agora tudo rende muito mais. Os Super Gerentes vieram com você.</p>`, [['Vamos lá', 'ok']]), 1200);
 }
 function maleta() {
   let prod = 0; for (let i = 0; i < S.n; i++) prod += ritmoSetor(i);
@@ -1298,11 +1486,13 @@ function offline2(segs) {
   const pr = expAberta() ? (S.prot.mgr ? ritmoProt() : 0) : Infinity;
   const fo = forumAberto() ? (S.forum.mgr ? ritmoForum() : 0) : Infinity;
   S.jul.forEach(l => { l.rest -= segs * velJulBase(); });
+  const rt = recOffline(segs);
   const vip = S.vip > Date.now() ? 2 : 1;
   const v = Math.min(prod, pr, fo) * t * vip * (1 + 0.2 * st('plant'));
-  if (!(v > 0) || !isFinite(v)) return;
-  janela('Bem-vindo de volta!', `<p>Você ficou fora ${fmtT(segs)}${segs > tetoOff() ? ' (contam no máximo ' + fmtT(tetoOff()) + ')' : ''}. Seus coordenadores mantiveram o escritório funcionando${vip > 1 ? ' (em dobro, pelo Passe VIP)' : ''}:</p><div class="big">${R(v)}</div>`,
-    [['Receber honorários', 'ok', () => { ganhar(v, COFRE.x, COFRE.y + 0.8, COFRE.z); salvar(); }]]);
+  const vp = v > 0 && isFinite(v) ? v : 0, vt = vp + rt.g;
+  if (!(vt > 0) || !isFinite(vt)) return;
+  janela('Bem-vindo de volta!', `<p>Você ficou fora ${fmtT(segs)}${segs > tetoOff() ? ' (contam no máximo ' + fmtT(tetoOff()) + ')' : ''}. Seus coordenadores mantiveram o escritório funcionando${vip > 1 ? ' (em dobro, pelo Passe VIP)' : ''}:</p><div class="big">${R(vt)}</div>${rt.n ? `<p>Nos tribunais, pela escolha padrão: ${rt.ok} ${rt.ok === 1 ? 'decisão' : 'decisões'} a favor em ${rt.n} ${rt.n === 1 ? 'processo' : 'processos'} (${R(rt.g)} incluídos acima).</p>` : rt.g > 0 ? `<p>Inclui ${R(rt.g)} de acordos fechados pelo coordenador.</p>` : ''}`,
+    [['Receber honorários', 'ok', () => { ganhar(vt, COFRE.x, COFRE.y + 0.8, COFRE.z); salvar(); }]]);
 }
 
 // ---------- salvar e carregar ----------
@@ -1330,7 +1520,10 @@ function carregar(d) {
     r.ev = Object.assign(novo().ev, s.ev || {});
     r.mis = s.mis && Array.isArray(s.mis.lista) ? s.mis : null;
     r.rec = Object.assign(novo().rec, s.rec || {}); r.rec.itens = Object.assign({}, (s.rec && s.rec.itens) || {});
+    r.est = Object.assign(novo().est, s.est || {}); r.est.itens = Object.assign({}, (s.est && s.est.itens) || {});
     r.hist = Object.assign({}, s.hist || {});
+    // jogo salvo antes da 1.0 (sem o campo): ele já viu a 0.8
+    r.notas = typeof s.notas === 'string' ? s.notas : '0.8';
     return r;
   }
   // jogo salvo da versão 0.7 ou anterior: guarda uma cópia e recomeça do zero (ficam diamantes e Super Gerentes)
@@ -1346,6 +1539,7 @@ function carregar(d) {
         base.vip = v.vip || 0; base.superG = !!v.superG;
         base.conq = Object.assign({}, v.conq || {});
         base.migrado = { diam: base.diam, stars: STARS.filter(x => base.stars[x.k]).length };
+        base.notas = '0.7';
       }
     }
   } catch (e) { }
@@ -1368,9 +1562,15 @@ function hud() {
   htm(tp, (mentor && t ? '<span class="av">' + ICO.mentor + '</span>' : '') + esc(t));
   tp.classList.toggle('mentor', !!(mentor && t));
   tp.hidden = !t || (W < 640 && !pn.hidden && !pn.classList.contains('compacto')); tp._fn = fn; tp.classList.toggle('acao', !!fn);
-  const bb = (pn.hidden ? 58 : pn.offsetHeight + 10) + 'px'; if (tp._b !== bb) { tp._b = bb; tp.style.setProperty('--tipb', bb); }
+  // celular deitado: o painel grande fica do lado (a dica fica embaixo, à esquerda)
+  const lado = !pn.hidden && !pn.classList.contains('compacto') && LADO.matches; tp.classList.toggle('lado', lado);
+  const bb = (pn.hidden || lado ? 58 : pn.offsetHeight + 10) + 'px'; if (tp._b !== bb) { tp._b = bb; tp.style.setProperty('--tipb', bb); }
+  // botão "Todos os poderes": some sem coordenador, fica apagado sem poder pronto, bolinha com quantos estão prontos
+  const cs = coordsPoder(), np = cs.filter(c => poderPronto(c[0], now)).length, pb = $('podT'), pq = $('podN');
+  if (pb) { if (pb.hidden !== !cs.length) pb.hidden = !cs.length; pb.classList.toggle('apagado', !np); txt(pq, String(np)); pq.hidden = !np; }
 }
 
+const LADO = matchMedia('(max-height:500px) and (orientation:landscape)');
 // ---------- o relógio do jogo ----------
 let ANDANDO = 0, SOMBRA_LONGE = null, tSombra = 0, solAnt = '';
 let ultMeta = 0, antes = performance.now(), proxSuper = 45, proxCliente = 2, proxCarro = 1, ultPainel = 0, giroGuindaste = 0;
@@ -1400,12 +1600,15 @@ function logica(dt) {
   COR.forEach(e => e.p.estatua(lod && e.st === 'casa' && e.ag.livre()));
   const vj = velJul();
   for (let k = S.jul.length - 1; k >= 0; k--) { const l = S.jul[k]; l.rest -= dt * vj; if (l.rest <= 0) { S.jul.splice(k, 1); sentenca(l.v); } }
+  rodarRec(dt);
   avancarTut();
   checarObra(true); animarNevoa(dt); animarNasc(dt);
   if (S.obra) { obraAndar(S.obra.i, obraFrac()); giroGuindaste += dt; if (OBRA.braco) OBRA.braco.rotation.y = Math.sin(giroGuindaste * 0.25) * 0.9; }
   // clientes chegando
   proxCliente -= dt;
-  if (proxCliente <= 0 && CLI.length < 2 + 2 * Math.max(1, nRecep(S.rec.lvl))) { CLI.push(new Cliente(false)); proxCliente = intervaloCli(S.rec.lvl); }
+  // 1.2: o cliente comum vem de carro e precisa de vaga no estacionamento (js/estacionamento.js)
+  if (window.ESTAC) { if (proxCliente <= 0 && ESTAC.chegar()) proxCliente = intervaloCli(S.rec.lvl); ESTAC.tick(dt); }
+  else if (proxCliente <= 0 && CLI.length < 2 + 2 * Math.max(1, nRecep(S.rec.lvl))) { CLI.push(new Cliente(false)); proxCliente = intervaloCli(S.rec.lvl); }
   proxSuper -= dt;
   if (proxSuper <= 0 && S.tut >= 3 && !S.superCli && !CLI.some(c => c.vip)) { CLI.push(new Cliente(true)); proxSuper = (90 + Math.random() * 120) / fatorSuper(S.rec.lvl); }
   for (let k = CLI.length - 1; k >= 0; k--) { CLI[k].upd(dt); if (CLI[k].fim) { CLI[k].remover(); CLI.splice(k, 1); } }
@@ -1421,7 +1624,7 @@ function logica(dt) {
   // portas de vidro da entrada abrem quando alguém chega perto
   const perto = a => Math.abs(a.ag.x - PORTA_X) < 1.3 && Math.abs(a.ag.z - 7.1) < 1.6 && a.ag.y < 0.5;
   FX.porta(CLI.some(perto) || COR.some(perto) || ADV[0].some(perto), dt);
-  for (let k = POPS.length - 1; k >= 0; k--) { const o = POPS[k]; o.t += dt; o.y += dt * 0.7; o.el.style.opacity = Math.max(0, 1 - o.t / 1.6); if (o.t > 1.6) { o.el.remove(); POPS.splice(k, 1); } }
+  for (let k = POPS.length - 1; k >= 0; k--) { const o = POPS[k]; o.t += dt; o.y += dt * 0.7; o.el.style.opacity = Math.max(0, 1 - o.t / 1.6) * (o.el.classList.contains('urg') || etqA < 0 ? 1 : etqA); if (o.t > 1.6) { o.el.remove(); POPS.splice(k, 1); } }
 }
 function quadro(agora) {
   let dt = (agora - antes) / 1000; antes = agora;
@@ -1439,12 +1642,40 @@ function quadro(agora) {
   if (longe) { const k = sol.target.position.x + ',' + sol.target.position.y + ',' + sol.shadow.camera.right; tSombra -= fd; if (tSombra <= 0 || k !== solAnt) { solAnt = k; tSombra = 2; render.shadowMap.needsUpdate = true; } }
   FX.upd(fd, S.n);
   render.render(cena, cam);
-  etiquetas(); hud();
+  etqZoom(); etiquetas(); hud();
   if (agora - ultPainel > 250) { ultPainel = agora; painel(); }
-  if (agora - ultMeta > 1000) { ultMeta = agora; checarMetas(true); }
+  if (agora - ultMeta > 1000) { ultMeta = agora; checarMetas(true); if (window.HIST) HIST.tick(); }
   requestAnimationFrame(quadro);
 }
 
+// notas de atualização: as versões que o jogador ainda não viu, juntas, com a soma dos prêmios
+function notasNovas() { return NOTAS.filter(n => cmpVersao(n.v, S.notas || '0') > 0 && cmpVersao(n.v, VERSAO_JOGO) <= 0); }
+function mostrarNotas(depois) {
+  const lista = notasNovas();
+  if (!lista.length) { if (S.notas !== VERSAO_JOGO) { S.notas = VERSAO_JOGO; salvar(); } return depois(); }
+  const total = lista.reduce((a, n) => a + n.premio, 0);
+  const html = lista.map(n => `<h3 class="sub">Versão ${n.v}: ${esc(n.titulo)}</h3><ul class="notas">${n.itens.map(i => '<li>' + esc(i) + '</li>').join('')}</ul>`).join('');
+  janela(lista.length > 1 ? 'O que entrou nas versões ' + lista.slice(0, -1).map(n => n.v).join(', ') + ' e ' + lista[lista.length - 1].v : 'Novidades da versão ' + lista[0].v,
+    `${html}<p class="nt">Presente pela atualização${lista.length > 1 ? ' (as versões que faltavam, somadas)' : ''}:</p><div class="big">${ICO.diam} ${fmtD(total)}</div>`,
+    [['Receber ' + fmtD(total) + ' diamantes', 'ok', () => {
+      S.diam += total; S.notas = VERSAO_JOGO; salvar();
+      SOM.diamante(); faixa('Presente da versão ' + VERSAO_JOGO, '+' + fmtD(total) + ' diamantes'); cacheP = '';
+      setTimeout(depois, 350);
+    }]], true);
+}
+let offlineSeg = 0;
+// o que acontece ao tocar em Jogar no menu: notas novas, ganho com o jogo fechado, história do mentor
+function aoJogar() {
+  mostrarNotas(() => {
+    if (window.HIST) HIST.ligar();
+    if (S.migrado) {
+      const m = S.migrado;
+      mentorJanela('Novidade: o escritório virou um prédio!', `<p>Nesta versão o escritório começa pequeno, só com a recepção e a sua sala, e ganha um andar a cada etapa. Por isso o jogo recomeça do zero.</p><p>Você <b>manteve</b>: ${fmtD(m.diam)} diamantes${m.stars ? ', ' + m.stars + ' Super Gerente' + (m.stars > 1 ? 's' : '') : ''}${S.vip > Date.now() ? ', o Passe VIP' : ''} e as conquistas já ganhas. Uma cópia do jogo antigo ficou guardada no aparelho.</p>`, [['Conhecer o mentor', 'ok', abertura]], true);
+      delete S.migrado; salvar();
+    } else if (!S.nome) abertura();
+    else offline(offlineSeg);
+  });
+}
 function iniciar(d) {
   S = carregar(d);
   document.querySelectorAll('.buy button').forEach(x => x.setAttribute('aria-pressed', x.dataset.b === S.buy));
@@ -1455,12 +1686,8 @@ function iniciar(d) {
   aplicarNomes();
   enquadrar();
   checarMetas(false); auraN = -1;
-  offline((Date.now() - (S.last || Date.now())) / 1000);
-  if (S.migrado) {
-    const m = S.migrado;
-    mentorJanela('Novidade: o escritório virou um prédio!', `<p>Nesta versão o escritório começa pequeno, só com a recepção e a sua sala, e ganha um andar a cada etapa. Por isso o jogo recomeça do zero.</p><p>Você <b>manteve</b>: ${fmtD(m.diam)} diamantes${m.stars ? ', ' + m.stars + ' Super Gerente' + (m.stars > 1 ? 's' : '') : ''}${S.vip > Date.now() ? ', o Passe VIP' : ''} e as conquistas já ganhas. Uma cópia do jogo antigo ficou guardada no aparelho.</p>`, [['Conhecer o mentor', 'ok', abertura]], true);
-    delete S.migrado; salvar();
-  } else if (!S.nome) abertura();
+  // as janelas (notas, ganho offline, mentor) esperam o jogador tocar em Jogar no menu
+  offlineSeg = (Date.now() - (S.last || Date.now())) / 1000;
   window.claude?.hot?.snapshot?.(() => retrato());
   setInterval(salvar, 5000);
   addEventListener('pagehide', salvar);
@@ -1469,7 +1696,24 @@ function iniciar(d) {
   antes = performance.now();
   requestAnimationFrame(quadro);
 }
+// o menu (js/menu.js) usa estas funções
+window.JOGO = { jogar: aoJogar, salvar, somBotao, clicar: id => acao({ target: $(id) }) };
+// o modo história (js/historia.js) usa estas
+const chipDe = k => !k ? null : k.startsWith('sala') ? CHIPS[+k.slice(4)] : { forum: CHIP_FOR, recep: CHIP_REC, prot: CHIP_EXP, obra: CHIP_OBRA, stars: CHIP_COB, est: window.ESTAC && ESTAC.chip }[k] || null;
+Object.assign(window.JOGO, {
+  S: () => S, janela, nomeAdv, aplicarNomes, selecionar, tocarSala, fala, aviso, faixa, maleta, multG, cache: () => { cacheP = ''; },
+  ganhar: v => { ganhar(v, COFRE.x, COFRE.y + 0.8, COFRE.z); FX.moedas(7.75, 3, 5, v); },
+  confete: () => { FX.confete(9, 3, 60); FX.confete(14.5, 3, 30); },
+  ir: (onde, i) => onde === 'juizado' ? irJuizado() : onde === 'rec' ? irRec() : onde === 'forum' ? irForum() : onde === 'exp' ? irPara(3, 2.5)
+    : onde === 'est' ? (window.ESTAC && ESTAC.irEst()) : onde === 'rua' ? irPara(17, 2.5) : onde === 'predio' ? enquadrar(true) : onde === 'cob' ? irPara(9, yCob() + 1.5) : onde === 'andar' ? (i ? irPara(9, yA(i) + 1.5) : irJuizado()) : null
+});
 // para testes no navegador: abrir com ?dev
-if (/[?&]dev/.test(location.search)) window.DEV = { CAM, irPara, S: () => S, FX, selecionar, ADV, faixa, pop, render, enquadrar, syncAgentes, salvar, EST, COR, fala };
+if (/[?&]dev/.test(location.search)) window.DEV = { CAM, irPara, S: () => S, FX, selecionar, ADV, faixa, pop, render, enquadrar, syncAgentes, salvar, EST, COR, fala, quadro };
+// o estacionamento (js/estacionamento.js) usa estas
+if (window.ESTAC) ESTAC.ligar({
+  S: () => S, selecionar, aviso, faixa, salvar, irPara, pop, nRecep: () => nRecep(S.rec.lvl),
+  pedestre: de => { if (CLI.length >= 2 + 2 * Math.max(1, nRecep(S.rec.lvl))) return false; CLI.push(new Cliente(false, de)); return true; },
+  consulta: () => { if (S.tut >= 3) ganhar(consulta(S.rec.lvl), 8.9, 2.2, 3.6); }
+});
 window.claude?.hot?.ready ? window.claude.hot.ready(iniciar) : iniciar(window.claude?.hot?.data ?? null);
 }

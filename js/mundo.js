@@ -12,11 +12,13 @@
 
 const cena = new THREE.Scene();
 const cv = document.getElementById('cv');
-const render = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
-render.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-render.shadowMap.enabled = true;
+// a qualidade (Baixa, Média ou Ultra, em js/opcoes.js) decide antisserrilhado, resolução e sombras
+const QUAL = OPC.Q;
+const render = new THREE.WebGLRenderer({ canvas: cv, antialias: QUAL.aa, powerPreference: OPC.q === 'baixa' ? 'low-power' : 'default' });
+render.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUAL.resol));
+render.shadowMap.enabled = QUAL.sombra > 0;
 const CELULAR = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
-render.shadowMap.type = THREE.PCFSoftShadowMap;
+render.shadowMap.type = QUAL.sombra >= 2048 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 render.outputEncoding = THREE.sRGBEncoding;
 render.toneMapping = THREE.ACESFilmicToneMapping;
 render.toneMappingExposure = 1.0;
@@ -138,8 +140,8 @@ function matBrilho(t, rx, ry, refl = 0.15, cor = 0xffffff) {
 cena.fog = new THREE.Fog(lin(0xdcebf3), 110, 380);
 cena.add(new THREE.HemisphereLight(0xe8f2fb, 0x8a7a64, 0.7));
 const sol = new THREE.DirectionalLight(0xfff0d6, 1.05);
-sol.castShadow = true;
-sol.shadow.mapSize.set(CELULAR ? 1024 : 2048, CELULAR ? 1024 : 2048);
+sol.castShadow = QUAL.sombra > 0;
+sol.shadow.mapSize.set(QUAL.sombra || 512, QUAL.sombra || 512);
 sol.shadow.radius = 3;
 Object.assign(sol.shadow.camera, { left: -26, right: 26, top: 22, bottom: -22, near: 5, far: 160 });
 sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.025;
@@ -376,6 +378,10 @@ function estrutura(f, corParede) {
   B.cx(18, 0.02, 7, 0xf6f4ee, 9, AND - 0.25, 3.5); // forro
   // janelas do fundo, com a cidade lá fora
   [2.8, 6.4, 11.6, 15.2].forEach(x => janelaFundo(B, BJ, x, 1.85));
+  // 1.1: lado de fora da parede direita (a que a câmera vê): pedra clara, janelas altas de vidro escuro e cornija
+  B.cx(0.06, AND, 7.3, 0xd6cfc2, 18.19, AND / 2, 3.5);
+  [1.3, 3.5, 5.7].forEach(z => { B.cx(0.05, 2.1, 1.15, 0x2c3a48, 18.23, 1.8, z); B.cx(0.09, 0.1, 1.35, 0xc2baa9, 18.24, 0.7, z); B.cx(0.09, 0.12, 1.35, 0xc2baa9, 18.24, 2.92, z); B.cx(0.07, 2.1, 0.04, 0x8a6a3a, 18.25, 1.8, z); });
+  B.cx(0.2, 0.16, 7.6, 0xc2baa9, 18.28, 0.02, 3.5);
   return { g, B, BJ, BV };
 }
 function fecharEstrutura(e) {
@@ -516,9 +522,26 @@ const TELHADO = new THREE.Group(); cena.add(TELHADO);
   B.cx(0.15, 0.7, 7.6, COR_FACHADA, -0.25, 0.6, 3.5); B.cx(0.15, 0.7, 7.6, COR_FACHADA, 18.25, 0.6, 3.5);
   B.cx(2.4, 1.4, 1.8, 0x9aa0a8, 15.6, 1.0, 1.4); B.cx(2.6, 0.1, 2.0, 0x7a8088, 15.6, 1.75, 1.4); // casa de máquinas
   B.cil(0.7, 0.7, 1.4, 0xb8bcc2, 3.2, 1.0, 1.4, 16);                                              // caixa d'água
-  B.cx(2.0, 0.1, 1.2, 0x2a3a5a, 7.5, 0.45, 2.2, -0.35); B.cx(2.0, 0.1, 1.2, 0x2a3a5a, 10, 0.45, 2.2, -0.35); // placas solares
+  // 1.1: arremate de pedra no alto da mureta
+  B.cx(18.9, 0.1, 0.3, 0xd6cfc2, 9, 1.0, 7.27); B.cx(18.9, 0.1, 0.3, 0xd6cfc2, 9, 1.0, -0.27); B.cx(0.3, 0.1, 7.9, 0xd6cfc2, -0.27, 1.0, 3.5); B.cx(0.3, 0.1, 7.9, 0xd6cfc2, 18.27, 1.0, 3.5);
   B.malha(MAT_V, true, TELHADO);
 }
+// placas solares (saem quando chega o heliponto)
+const PAINEIS = (() => { const B = Bloco(); B.cx(2.0, 0.1, 1.2, 0x2a3a5a, 7.5, 0.45, 2.2, -0.35); B.cx(2.0, 0.1, 1.2, 0x2a3a5a, 10, 0.45, 2.2, -0.35); return B.malha(MAT_V, true, TELHADO); })();
+// 1.1: heliponto no telhado (aparece quando o escritório cresce; o helicóptero fica em js/visual.js)
+const HELIPONTO = new THREE.Group(); HELIPONTO.visible = false; TELHADO.add(HELIPONTO);
+const HELI_POS = { x: 8.6, z: 3.5 };
+{
+  const B = Bloco(), BL = Bloco(), x = HELI_POS.x, z = HELI_POS.z;
+  B.cx(6.2, 0.14, 6.2, 0x3a3d42, x, 0.37, z);
+  B.cil(2.55, 2.55, 0.03, 0xe9b53a, x, 0.455, z, 40); B.cil(2.3, 2.3, 0.035, 0x3a3d42, x, 0.46, z, 40);
+  B.cx(0.32, 0.02, 1.9, 0xf4f4f4, x - 0.6, 0.48, z); B.cx(0.32, 0.02, 1.9, 0xf4f4f4, x + 0.6, 0.48, z); B.cx(0.9, 0.02, 0.3, 0xf4f4f4, x, 0.48, z);
+  [[-3, -3], [3, -3], [-3, 3], [3, 3], [0, -3], [0, 3], [-3, 0], [3, 0]].forEach(([a, b]) => BL.esf(0.09, 0, x + a, 0.5, z + b));
+  // biruta
+  B.cil(0.03, 0.03, 1.6, 0xdcdcdc, x + 3.6, 1.2, z - 2.8, 6); B.cil(0.12, 0.05, 0.6, 0xe0602a, x + 3.9, 1.85, z - 2.8, 8, 0, Math.PI / 2);
+  B.malha(MAT_V, true, HELIPONTO); BL.malha(MT.luz, false, HELIPONTO);
+}
+function heliponto(on) { HELIPONTO.visible = !!on; PAINEIS.visible = !on; }
 // poço do elevador (vidro), do térreo até o telhado
 const ELEV = new THREE.Group(); cena.add(ELEV);
 {
@@ -605,67 +628,127 @@ function ajustarPredio(andares, obra, cob) {
   ELEV.scale.y = yA(andares) + 0.01; ELEV_TOPO.position.y = yA(andares);
 }
 
-// ---------- a cidade em volta ----------
+// ---------- a cidade em volta (1.1: árvores, postes, canteiros e prédios mais elegantes) ----------
 function arvore(B, x, z, s = 1, tipo = 0) {
-  B.cil(0.13 * s, 0.2 * s, 1.8 * s, 0x6a4a30, x, 0.9 * s, z, 8);
-  if (tipo === 1) { [[1.2, 1.6, 1.9], [0.95, 1.4, 2.8], [0.65, 1.2, 3.6]].forEach(([r, h, y]) => B.cone(r * s, h * s, 0x3e7a48, x, y * s, z, 9)); return; }
-  const cor = [0x5a8f4a, 0x66994f, 0x537f42][Math.floor(Math.abs(x * 7 + z * 3)) % 3];
-  B.esf(1.1 * s, cor, x, 2.5 * s, z, 1, 0.9, 1); B.esf(0.8 * s, new THREE.Color(cor).offsetHSL(0, 0, 0.04).getHex(), x + 0.6 * s, 2.9 * s, z + 0.2 * s); B.esf(0.75 * s, new THREE.Color(cor).offsetHSL(0, 0, -0.04).getHex(), x - 0.55 * s, 2.7 * s, z - 0.3 * s);
+  const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233)); // variação estável por lugar
+  if (tipo === 1) { // cipreste (alto e fino)
+    B.cil(0.08 * s, 0.12 * s, 0.9 * s, 0x5a4030, x, 0.45 * s, z, 8);
+    B.esf(0.66 * s, 0x2f4a2c, x, 2.2 * s, z, 1, 2.9, 1, 1);
+    B.esf(0.46 * s, 0x36552f, x + 0.1 * s, 3.5 * s, z + 0.08 * s, 1, 2.0, 1, 1);
+    return;
+  }
+  B.cil(0.1 * s, 0.17 * s, 2.0 * s, 0x5b4331, x, 1.0 * s, z, 8);
+  B.cil(0.045 * s, 0.07 * s, 0.9 * s, 0x5b4331, x + 0.25 * s, 2.0 * s, z, 6, 0, -0.55);
+  const c0 = [0x4d6b3c, 0x587a43, 0x445f36, 0x5f7f4a][Math.floor(h * 4) % 4];
+  const t = d => new THREE.Color(c0).offsetHSL(0, 0, d).getHex();
+  [[0, 2.95, 0, 1.05, 0], [0.62, 2.62, 0.18, 0.78, 0.035], [-0.58, 2.72, -0.15, 0.82, -0.03], [0.1, 3.6, -0.12, 0.72, 0.05], [-0.2, 2.45, 0.5, 0.66, -0.05], [0.3, 2.5, -0.5, 0.62, 0]]
+    .forEach(([a, b, c, r, d]) => B.esf(r * s, t(d), x + a * s, b * s, z + c * s, 1, 0.88, 1, 1));
 }
 const POSTES = [-12, -3, 23.6, 35, 48];
 {
-  const B = Bloco();
-  // postes da calçada
-  POSTES.forEach(x => { B.cil(0.06, 0.09, 4.4, 0x3a3f47, x, 2.2, 10.3, 8); B.cx(0.9, 0.06, 0.1, 0x3a3f47, x, 4.35, 10.0); B.cx(0.4, 0.12, 0.3, 0xeeeeee, x, 4.28, 9.6); });
+  const B = Bloco(), FERRO = 0x23262b, OURO = 0xb08a4a;
+  // postes clássicos de ferro com lanterna (a luz da noite continua em x, 4,2, 9,6)
+  POSTES.forEach(x => {
+    B.cil(0.17, 0.21, 0.35, FERRO, x, 0.17, 10.3, 10); B.cil(0.06, 0.08, 4.1, FERRO, x, 2.3, 10.3, 10);
+    B.cil(0.085, 0.085, 0.1, OURO, x, 1.25, 10.3, 10);
+    B.cx(0.05, 0.05, 0.78, FERRO, x, 4.42, 9.96); B.cx(0.04, 0.35, 0.04, FERRO, x, 4.25, 10.25, 0.6, 0, 0);
+    B.cil(0.15, 0.1, 0.32, 0xfff1cf, x, 4.15, 9.6, 6); B.cone(0.24, 0.2, FERRO, x, 4.41, 9.6, 6); B.esf(0.04, OURO, x, 4.55, 9.6);
+  });
   // árvores e canteiros (longe da frente do prédio, para não tapar)
-  [[-8, 10.0, 0], [-18, 10.0, 1], [38, 10.0, 0], [44, 10.0, 1], [52, 10.0, 0], [-30, 18, 0], [-12, 19, 1], [42, 19.2, 1], [56, 18.8, 0], [-14, -4, 1], [-20, 2, 0], [40, -2, 0], [46, 3, 1]].forEach(([x, z, t], k) => arvore(B, x, z, 0.9 + (k % 3) * 0.12, t));
-  for (let x = -40; x < 70; x += 2.2) if (x < -4.5 || x > 34) B.cx(1.6, 0.5, 0.6, 0x4f7f3f, x, 0.25, 7.45);
-  // bancos e lixeiras na calçada
-  [[-6, 9.9], [40, 9.9]].forEach(([x, z]) => { B.cx(1.7, 0.06, 0.45, MADEIRA, x, 0.45, z); B.cx(1.7, 0.4, 0.06, MADEIRA, x, 0.7, z + 0.2); B.cx(0.07, 0.45, 0.45, PRETO, x - 0.75, 0.22, z); B.cx(0.07, 0.45, 0.45, PRETO, x + 0.75, 0.22, z); });
+  // 1.3: o estacionamento ocupa x −54,6..−5,2 e z −15,6..7 (js/estacionamento.js): árvores fora do terreno e das entradas
+  [[-15, 10.0, 0], [-18, 10.0, 1], [38, 10.0, 0], [44, 10.0, 1], [52, 10.0, 0], [-30, 18, 0], [-12, 19, 1], [42, 19.2, 1], [56, 18.8, 0], [-58, -4, 1], [-60, 2, 0], [40, -2, 0], [46, 3, 1], [-26, 8.6, 1], [60, 9.8, 1], [-40, 18.6, 1], [70, 18.8, 0]]
+    .forEach(([x, z, t], k) => { arvore(B, x, z, 0.9 + (k % 3) * 0.12, t); if (z > 9 && z < 11) B.cil(0.62, 0.66, 0.16, 0xcfc8ba, x, 0.06, z, 14); });
+  // floreiras de pedra com cerca-viva arredondada
+  for (let x = -54; x < 70; x += 2.2) if ((x < -4.5 || x > 34) && !(x > -10.6 && x < -4.5) && !(x > -55.6 && x < -49.6)) { B.cx(1.9, 0.36, 0.72, 0xcfc8ba, x, 0.18, 7.45); B.esf(0.5, (x * 7 | 0) % 2 ? 0x4a6b3a : 0x527546, x, 0.52, 7.45, 1.75, 0.62, 0.68, 1); }
+  // bancos de madeira com pés de ferro
+  [[-13.5, 9.9], [40, 9.9]].forEach(([x, z]) => {
+    for (let k = 0; k < 3; k++) B.cx(1.7, 0.04, 0.12, MADEIRA, x, 0.45, z - 0.14 + k * 0.15);
+    for (let k = 0; k < 2; k++) B.cx(1.7, 0.1, 0.035, MADEIRA, x, 0.62 + k * 0.15, z + 0.24);
+    [-0.75, 0.75].forEach(a => { B.cx(0.06, 0.45, 0.5, FERRO, x + a, 0.22, z); B.cx(0.05, 0.5, 0.05, FERRO, x + a, 0.65, z + 0.26); });
+  });
   B.malha(MAT_V, true);
 }
-// prédios da cidade ao fundo (uma peça só, com janelas que acendem à noite)
+// prédios da cidade ao fundo (uma peça só, com janelas que acendem à noite):
+// térreo mais escuro, cornija clara no alto e, nos mais altos, um coroamento recuado
 {
   const B = Bloco();
-  const cores = [0xb8b2a8, 0xa8adb4, 0xc2bcaf, 0x98a0aa, 0xb2a490, 0x8a929c, 0xc6c0b6, 0x7f8a96];
+  const cores = [0xcfc6b4, 0xb9b3a7, 0x9da5ad, 0xd8d0c0, 0x8c96a1, 0xbfae95, 0x7d8894, 0xc9c2b5];
   let q = 3;
   const ar = new THREE.Color(0xc4d4e0);
-  const pr = (x, z, w, d, h) => { h = Math.round(h * 0.72); const c = new THREE.Color(cores[q++ % cores.length]).lerp(ar, Math.min(0.55, -z / 220)).getHex(); B.cx(w, h, d, c, x, h / 2, z, 0, 0, 0, [w / 4, h / 3.4]); B.cx(w + 0.4, 0.5, d + 0.4, 0x8a8f96, x, h + 0.25, z, 0, 0, 0, [0, 0]); };
+  const pr = (x, z, w, d, h) => {
+    h = Math.round(h * 0.72);
+    const cor = new THREE.Color(cores[q++ % cores.length]).lerp(ar, Math.min(0.55, -z / 220)), c = cor.getHex();
+    const esc = cor.clone().offsetHSL(0, 0, -0.12).getHex(), cla = cor.clone().offsetHSL(0, 0, 0.08).getHex();
+    B.cx(w + 0.3, 3.2, d + 0.3, esc, x, 1.6, z, 0, 0, 0, [0, 0]);
+    B.cx(w, h - 3.2, d, c, x, 3.2 + (h - 3.2) / 2, z, 0, 0, 0, [w / 4, (h - 3.2) / 3.4]);
+    B.cx(w + 0.5, 0.45, d + 0.5, cla, x, h + 0.2, z, 0, 0, 0, [0, 0]);
+    if (h > 30) {
+      const w2 = w * 0.66, d2 = d * 0.66, h2 = Math.round(h * 0.16);
+      B.cx(w2, h2, d2, c, x, h + 0.4 + h2 / 2, z, 0, 0, 0, [w2 / 4, h2 / 3.4]);
+      B.cx(w2 + 0.4, 0.35, d2 + 0.4, cla, x, h + 0.55 + h2, z, 0, 0, 0, [0, 0]);
+      B.cil(0.05, 0.05, 3, 0x8a8f96, x, h + 2.2 + h2, z, 6);
+    } else B.cx(w * 0.3, 1.2, d * 0.3, 0x8a8f96, x + w * 0.2, h + 1.0, z - d * 0.1, 0, 0, 0, [0, 0]);
+  };
   [[-40, -48, 14, 12, 34], [-16, -58, 16, 12, 48], [6, -70, 14, 12, 30], [30, -52, 12, 12, 40], [52, -62, 14, 12, 56], [-62, -66, 14, 12, 60], [22, -96, 16, 14, 76], [76, -54, 14, 12, 32],
-   [-84, -46, 14, 12, 26], [0, -120, 18, 14, 88], [-34, -104, 16, 14, 66], [48, -112, 18, 14, 84], [96, -86, 16, 14, 46], [-96, -96, 14, 14, 44], [-52, -14, 10, 10, 14], [64, -18, 10, 10, 16], [-30, -26, 10, 10, 18], [46, -28, 10, 10, 12]]
+   [-84, -46, 14, 12, 26], [0, -120, 18, 14, 88], [-34, -104, 16, 14, 66], [48, -112, 18, 14, 84], [96, -86, 16, 14, 46], [-96, -96, 14, 14, 44], [-66, -14, 10, 10, 14], [64, -18, 10, 10, 16], [-30, -26, 10, 10, 18], [46, -28, 10, 10, 12]]
     .forEach(([x, z, w, d, h]) => pr(x, z, w, d, h));
   B.malha(MT.predios, false);
 }
 
 // ---------- fórum (ao lado do térreo, do outro lado da rua) ----------
+// 1.1: fórum clássico: escadaria, seis colunas com base e capitel, frontão com a balança da Justiça e cúpula.
+// As medidas de onde se anda (escada em z 7,4..5,9, piso a 0,45 m, porta em z 2,26) continuam as mesmas.
 const FORUM_G = new THREE.Group(); cena.add(FORUM_G);
 {
-  const B = Bloco(), PEDRA = 0xece6d8, PEDRA2 = 0xe0d9c8;
-  B.cx(11.6, 0.45, 10.4, PEDRA2, 28.3, 0.22, 0.8);
-  for (let k = 0; k < 3; k++) B.cx(7.4 - k * 0.6, 0.16, 0.5, PEDRA, 28.3, 0.08 + k * 0.16, 6.95 - k * 0.42);
-  B.cx(10.6, 5.2, 6.8, PEDRA, 28.3, 2.95, -1.2);                              // corpo do prédio
-  B.cx(11, 0.3, 7.2, PEDRA2, 28.3, 5.65, -1.2);
-  for (let k = 0; k < 6; k++) { const x = 23.8 + k * 1.8; B.cil(0.26, 0.29, 4.2, 0xfbf8f2, x, 2.55, 4.9, 16); B.cx(0.64, 0.16, 0.64, PEDRA2, x, 0.53, 4.9); B.cx(0.64, 0.16, 0.64, PEDRA2, x, 4.7, 4.9); }
-  B.cx(11.2, 0.6, 3.5, PEDRA2, 28.3, 5.1, 3.7);                               // entablamento e teto do pórtico
-  B.cx(2.0, 2.9, 0.1, 0x5a3a22, 28.3, 1.9, 2.26);                            // porta
-  B.cx(0.06, 2.9, 0.12, 0xc9a15a, 28.3, 1.9, 2.3);
+  const B = Bloco(), BJ = Bloco(), PEDRA = 0xece6d8, PEDRA2 = 0xe0d9c8, BRONZE = 0x5a3e24, OURO = 0xc9a15a, COBRE = 0x6f9488;
+  B.cx(11.6, 0.45, 10.4, PEDRA2, 28.3, 0.22, 0.8);                           // pódio
+  for (let k = 0; k < 3; k++) B.cx(10.4 - k * 0.3, 0.16, 0.5, PEDRA, 28.3, 0.08 + k * 0.16, 6.95 - k * 0.42);
+  // muretas da escada com lanternas (acendem à noite)
+  [22.95, 33.65].forEach(x => { B.cx(0.7, 0.75, 1.8, PEDRA2, x, 0.38, 6.4); B.cil(0.05, 0.05, 0.6, 0x23262b, x, 1.05, 6.4, 8); BJ.cx(0.24, 0.32, 0.24, 0, x, 1.45, 6.4); B.cone(0.22, 0.16, 0x23262b, x, 1.69, 6.4, 4); });
+  // corpo do prédio, com rodapé alto, juntas da pedra e cantos reforçados
+  B.cx(10.6, 5.2, 6.8, PEDRA, 28.3, 2.95, -1.2);
+  B.cx(10.8, 0.55, 7.0, PEDRA2, 28.3, 0.72, -1.2);
+  for (let y = 1.6; y < 5.4; y += 0.65) B.cx(10.64, 0.03, 6.84, PEDRA2, 28.3, y, -1.2);
+  [23.2, 33.4].forEach(x => B.cx(0.5, 5.2, 0.5, PEDRA2, x, 2.95, 2.0));
+  B.cx(11, 0.3, 7.2, PEDRA2, 28.3, 5.65, -1.2); B.cx(11.3, 0.12, 7.5, PEDRA, 28.3, 5.86, -1.2);
+  // janelas altas com moldura e cimalha (frente e lado esquerdo)
+  [24.6, 26.2, 30.4, 32.0].forEach(x => { BJ.cx(1.0, 2.4, 0.05, 0, x, 2.6, 2.24); B.cx(1.24, 0.14, 0.22, PEDRA2, x, 3.92, 2.3); B.cx(1.34, 0.08, 0.26, PEDRA, x, 4.02, 2.3); B.cx(1.2, 0.1, 0.22, PEDRA2, x, 1.36, 2.3); });
+  [-3.4, -1.2, 1.0].forEach(z => { BJ.cx(0.05, 2.4, 1.0, 0, 22.98, 2.6, z); B.cx(0.22, 0.14, 1.24, PEDRA2, 22.94, 3.92, z); B.cx(0.22, 0.1, 1.2, PEDRA2, 22.94, 1.36, z); });
+  // porta de bronze com bandeira de vidro em cima
+  B.cx(2.3, 3.4, 0.12, PEDRA2, 28.3, 2.15, 2.22);
+  B.cx(2.0, 2.9, 0.1, BRONZE, 28.3, 1.9, 2.28);
+  [-0.5, 0.5].forEach(a => { B.cx(0.8, 1.1, 0.02, 0x4c3420, 28.3 + a, 2.45, 2.34); B.cx(0.8, 1.1, 0.02, 0x4c3420, 28.3 + a, 1.15, 2.34); B.cx(0.05, 0.3, 0.05, OURO, 28.3 + a * 0.18, 1.85, 2.36); });
+  B.cx(0.04, 2.9, 0.12, OURO, 28.3, 1.9, 2.3);
+  BJ.cx(2.0, 0.5, 0.05, 0, 28.3, 3.62, 2.25);
+  // seis colunas com base e capitel
+  for (let k = 0; k < 6; k++) {
+    const x = 23.8 + k * 1.8;
+    B.cx(0.72, 0.12, 0.72, PEDRA2, x, 0.51, 4.9); B.cil(0.36, 0.38, 0.14, PEDRA, x, 0.64, 4.9, 20);
+    B.cil(0.25, 0.3, 4.0, 0xfbf8f2, x, 2.71, 4.9, 20);
+    B.cil(0.36, 0.25, 0.18, PEDRA, x, 4.8, 4.9, 20); B.cx(0.74, 0.12, 0.74, PEDRA2, x, 4.95, 4.9);
+  }
+  // entablamento com cornija e dentículos (o nome do fórum fica na frente, em z 5,47)
+  B.cx(11.2, 0.62, 3.5, PEDRA2, 28.3, 5.11, 3.7);
+  B.cx(11.6, 0.14, 3.8, PEDRA, 28.3, 5.49, 3.75);
+  for (let x = 22.8; x <= 33.8; x += 0.32) B.cx(0.12, 0.09, 0.1, PEDRA2, x, 5.38, 5.5);
+  // frontão: cornijas inclinadas e a balança da Justiça em dourado
+  const ang = Math.atan2(1.7, 5.8), lad = Math.hypot(5.8, 1.7) + 0.3;
+  B.cx(lad, 0.16, 0.34, PEDRA, 28.3 - 2.9, 5.56 + 0.9, 5.56, 0, 0, ang); B.cx(lad, 0.16, 0.34, PEDRA, 28.3 + 2.9, 5.56 + 0.9, 5.56, 0, 0, -ang);
+  B.cx(0.05, 0.62, 0.05, OURO, 28.3, 6.18, 5.54); B.cx(0.9, 0.04, 0.05, OURO, 28.3, 6.47, 5.54); B.cx(0.34, 0.03, 0.05, OURO, 28.3, 5.88, 5.54);
+  [-0.42, 0.42].forEach(a => { B.cx(0.015, 0.26, 0.02, OURO, 28.3 + a, 6.33, 5.54); B.cx(0.28, 0.03, 0.06, OURO, 28.3 + a, 6.19, 5.54); });
+  B.esf(0.05, OURO, 28.3, 6.52, 5.54);
+  // cúpula de cobre envelhecido sobre o telhado
+  B.cil(1.75, 1.85, 0.9, PEDRA, 28.3, 7.55, -1.2, 28); B.cil(1.9, 1.9, 0.12, PEDRA2, 28.3, 8.02, -1.2, 28);
+  B.esf(1.7, COBRE, 28.3, 8.05, -1.2, 1, 0.78, 1, 2);
+  B.cil(0.22, 0.26, 0.5, PEDRA, 28.3, 9.45, -1.2, 12); B.cone(0.28, 0.4, COBRE, 28.3, 9.9, -1.2, 12); B.esf(0.07, OURO, 28.3, 10.14, -1.2);
   B.malha(MAT_V, true, FORUM_G);
   // frontão (triângulo) e telhado
-  const sh = new THREE.Shape(); sh.moveTo(-5.8, 0); sh.lineTo(5.8, 0); sh.lineTo(0, 1.6); sh.closePath();
-  const fr = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 9, bevelEnabled: false }), mat(0xe9e3d6));
-  fr.position.set(28.3, 5.4, -4.6); fr.castShadow = true; fr.receiveShadow = true; FORUM_G.add(fr);
-  // janelas altas (acendem à noite)
-  const BJ = Bloco();
-  [24.6, 26.2, 30.4, 32.0].forEach(x => BJ.cx(1.0, 2.4, 0.05, 0, x, 2.6, 2.24));
+  const sh = new THREE.Shape(); sh.moveTo(-5.8, 0); sh.lineTo(5.8, 0); sh.lineTo(0, 1.7); sh.closePath();
+  const fr = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 10.1, bevelEnabled: false }), mat(0xe9e3d6));
+  fr.position.set(28.3, 5.56, -4.6); fr.castShadow = true; fr.receiveShadow = true; FORUM_G.add(fr);
   BJ.malha(MT.janelaLuz, false, FORUM_G);
 }
 placa('FÓRUM DA COMARCA', 8.4, 0.46, 28.3, 5.1, 5.47, '#e0d9c8', '#3a2d1a');
-{
-  const m = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), new THREE.MeshBasicMaterial({ color: lin(0x6a1c30) }));
-  m.position.set(28.3, 6.05, 4.42); cena.add(m);
-  const n = new THREE.Mesh(new THREE.CircleGeometry(0.28, 24), new THREE.MeshBasicMaterial({ color: lin(0xc9a15a) }));
-  n.position.set(28.3, 6.05, 4.43); cena.add(n);
-}
 alvo(22.8, 33.8, 0, 7, -4.6, 7.4, { k: 'forum' });
 // mastro com a bandeira
 { const B = Bloco(); B.cil(0.05, 0.05, 7, 0xcfcfcf, 34.4, 3.5, 6.6, 8); B.cx(1.3, 0.85, 0.02, 0x1f8a3a, 35.1, 6.4, 6.6); B.cx(0.55, 0.55, 0.03, 0xf2c230, 35.1, 6.4, 6.6, 0, 0, Math.PI / 4); B.malha(MAT_V, true); }

@@ -1,0 +1,24 @@
+Idle Advocacia - créditos dos modelos 3D
+=======================================
+
+Todos os arquivos desta pasta são de licença CC0 1.0 (domínio público):
+uso livre, inclusive comercial (Google Play), sem obrigação de citar o autor.
+Mesmo assim, registramos a fonte de cada um. Baixados em 21/12/2026 pelo site
+Poly Pizza (https://poly.pizza). Os bonecos foram enxugados: ficaram só os
+movimentos que o jogo usa (Idle, Walk, Run, Sitting, Clapping).
+Licença: https://creativecommons.org/publicdomain/zero/1.0/
+
+Arquivo                 | Nome original        | Autor       | Página
+------------------------|----------------------|-------------|---------------------------------
+advogado-terno.glb      | Man in Suit          | Quaternius  | https://poly.pizza/m/mQnGoME1ez
+advogada-blazer.glb     | Woman                | Quaternius  | https://poly.pizza/m/AQsd9ngvKU
+advogada-vestido.glb    | Woman in Dress       | Quaternius  | https://poly.pizza/m/zMyPlQXBzq
+estagiario.glb          | Man in Long Sleeves  | Quaternius  | https://poly.pizza/m/DLptRuewTn
+cliente-mulher.glb      | Woman Casual         | Quaternius  | https://poly.pizza/m/jpKRgGDxhk
+cliente-homem.glb       | Man                  | Quaternius  | https://poly.pizza/m/fjHyMd5Wxw
+carro-sedan.glb         | Car                  | Quaternius  | https://poly.pizza/m/Cz6yDaUcM9
+carro-suv.glb           | SUV                  | Quaternius  | https://poly.pizza/m/xsMtZhBkxL
+helicoptero.glb         | Helicopter           | kazuma      | https://poly.pizza/m/EQJ2MECUbx
+
+Site do autor Quaternius: https://quaternius.com
+Tudo o mais (prédios, fórum, árvores, cidade, móveis) é feito em código no próprio jogo.
