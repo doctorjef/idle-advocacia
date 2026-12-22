@@ -166,7 +166,7 @@ const RECEP_ITENS = [
 // com o prêmio em diamantes (pequena 50, média 100, grande 150 a 200). Quem pulou versões recebe
 // as notas e os prêmios das que faltaram, juntos. Para lançar uma versão: subir VERSAO_JOGO e
 // DATA_VERSAO e acrescentar a nota no FIM da lista (texto simples, sem emoji).
-const VERSAO_JOGO = '1.8', DATA_VERSAO = '21/12/2026';
+const VERSAO_JOGO = '1.9', DATA_VERSAO = '21/12/2026';
 const NOTAS = [
   { v: '0.6', data: '21/12/2026', premio: 150, titulo: 'Eventos, missões e conquistas', itens: [
     'Eventos de 5 minutos começam sozinhos: Semana da Conciliação, Mutirão do INSS, Plantão Judiciário e Dia do Cliente.',
@@ -272,3 +272,8 @@ NOTAS.push({ v: '1.7', data: '21/12/2026', premio: 150, titulo: 'Relógio do exp
 NOTAS.push({ v: '1.8', data: '21/12/2026', premio: 10, titulo: 'Topo do tablet e correção do Mutirão', itens: [
   'No tablet deitado, os botões do topo ficam só com o desenho, como no celular: o nome do escritório cabe inteiro e o dinheiro não encosta nos botões.',
   'Corrigido: o jogo parava quando o Mutirão do INSS terminava com o jogo aberto.'] });
+// nota da versão 1.9 (presente das notas só para quem já jogava): prêmio de 10 diamantes, decidido pelo Dr. Jeferson
+NOTAS.push({ v: '1.9', data: '21/12/2026', premio: 10, titulo: 'Presente das atualizações só para quem já jogava', itens: [
+  'O presente de cada atualização agora vai só para quem já jogava antes dela: quem pulou várias versões recebe todas juntas, como antes.',
+  'Quem acabou de instalar o jogo começa sem os presentes das versões antigas, mesmo que o aplicativo baixe a versão nova logo na primeira abertura.',
+  'Conta como "já jogava" quem recebeu ao menos uma sentença.'] });

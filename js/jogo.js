@@ -1507,6 +1507,10 @@ function retrato() {
   return c;
 }
 function salvar() { try { localStorage.setItem(SAVE, JSON.stringify(retrato())); } catch (e) { } }
+// 1.9: "já jogava" = recebeu ao menos uma sentença (ou abriu filial). Decisão do Dr. Jeferson.
+const jaJogou = s => !!s && ((s.julgados || 0) > 0 || (s.filial || 0) > 0);
+// o jogo da 0.7 guardado no aparelho (a cópia fica para sempre depois da mudança para a 0.8)
+function salvo07() { try { return JSON.parse(localStorage.getItem(COPIA_07) || localStorage.getItem(SAVE_07) || 'null'); } catch (e) { return null; } }
 function carregar(d) {
   let s = d && d.v === 3 ? d : null;
   if (!s) { try { s = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { s = null; } }
@@ -1525,6 +1529,9 @@ function carregar(d) {
     r.hist = Object.assign({}, s.hist || {});
     // jogo salvo antes da 1.0 (sem o campo): ele já viu a 0.8
     r.notas = typeof s.notas === 'string' ? s.notas : '0.8';
+    // 1.9: o presente das notas é só de quem já jogava (ao menos uma sentença, aqui ou no jogo da 0.7).
+    // Quem acabou de instalar (ex.: APK antigo que abre a versão velha e logo recebe a nova) não ganha nada.
+    if (cmpVersao(r.notas, VERSAO_JOGO) < 0 && !jaJogou(r) && !jaJogou(salvo07())) r.notas = VERSAO_JOGO;
     return r;
   }
   // jogo salvo da versão 0.7 ou anterior: guarda uma cópia e recomeça do zero (ficam diamantes e Super Gerentes)
@@ -1540,7 +1547,7 @@ function carregar(d) {
         base.vip = v.vip || 0; base.superG = !!v.superG;
         base.conq = Object.assign({}, v.conq || {});
         base.migrado = { diam: base.diam, stars: STARS.filter(x => base.stars[x.k]).length };
-        base.notas = '0.7';
+        base.notas = jaJogou(v) ? '0.7' : VERSAO_JOGO;
       }
     }
   } catch (e) { }
