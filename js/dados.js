@@ -75,6 +75,10 @@ const NIVEL_4MESA = 50;
 
 // números em português (mil, mi, bi...)
 const SUF = ['', '\u00a0mil', '\u00a0mi', '\u00a0bi', '\u00a0tri', '\u00a0quatri', '\u00a0quint', '\u00a0sext', '\u00a0sept', '\u00a0oct', '\u00a0non', '\u00a0dec'];
+// 2.0: depois de "dec" (10^33) vêm os nomes em português até vigintilhão (10^63) e, daí em diante,
+// as letras aa, ab, ac... (como nos jogos do gênero), até o maior número que o aparelho guarda (10^308)
+SUF.push(...['undec', 'duodec', 'tredec', 'quatordec', 'quindec', 'sexdec', 'septendec', 'octodec', 'novendec', 'vigint'].map(n => '\u00a0' + n));
+for (let i = 0; SUF.length < 103; i++) SUF.push('\u00a0' + String.fromCharCode(97 + Math.floor(i / 26)) + String.fromCharCode(97 + i % 26));
 const NF1 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 const NF2 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 function fmt(x) {
@@ -166,7 +170,7 @@ const RECEP_ITENS = [
 // com o prêmio em diamantes (pequena 50, média 100, grande 150 a 200). Quem pulou versões recebe
 // as notas e os prêmios das que faltaram, juntos. Para lançar uma versão: subir VERSAO_JOGO e
 // DATA_VERSAO e acrescentar a nota no FIM da lista (texto simples, sem emoji).
-const VERSAO_JOGO = '1.9', DATA_VERSAO = '21/12/2026';
+const VERSAO_JOGO = '2.0', DATA_VERSAO = '22/12/2026';
 const NOTAS = [
   { v: '0.6', data: '21/12/2026', premio: 150, titulo: 'Eventos, missões e conquistas', itens: [
     'Eventos de 5 minutos começam sozinhos: Semana da Conciliação, Mutirão do INSS, Plantão Judiciário e Dia do Cliente.',
@@ -277,3 +281,14 @@ NOTAS.push({ v: '1.9', data: '21/12/2026', premio: 10, titulo: 'Presente das atu
   'O presente de cada atualização agora vai só para quem já jogava antes dela: quem pulou várias versões recebe todas juntas, como antes.',
   'Quem acabou de instalar o jogo começa sem os presentes das versões antigas, mesmo que o aplicativo baixe a versão nova logo na primeira abertura.',
   'Conta como "já jogava" quem recebeu ao menos uma sentença.'] });
+// nota da versão 2.0 (só acertos): prêmio de 20 diamantes, decidido pelo Dr. Jeferson
+const PREMIO_20 = 20;
+NOTAS.push({ v: '2.0', data: '22/12/2026', premio: PREMIO_20, titulo: 'Acertos', itens: [
+  'A janela "Bem-vindo de volta" não some mais sem pagar: só fecha pelo botão Receber, espera a vez dela se outra janela estiver aberta e, se o aplicativo fechar antes, aparece de novo na próxima vez.',
+  'O tempo com o aplicativo em segundo plano agora conta, mesmo que o celular feche o jogo. Pausas curtas, de 1 a 10 segundos, também deixaram de ser perdidas.',
+  'Os cartões de recurso não se acumulam mais: o coordenador do fórum decide cada um aos 30 segundos e, com 5 cartões esperando, os próximos seguem a escolha recomendada.',
+  'No fim do recesso, os processos parados saem aos poucos, sem travar o jogo.',
+  'Números gigantes ganharam nome depois do "dec": undec, duodec... até vigint, e depois aa, ab, ac...',
+  'Promoções, níveis de 10 em 10, novidades da recepção e andares prontos dão diamantes só na primeira vez: nas filiais, só acima do seu recorde. Ninguém perde os diamantes que já tem.',
+  'A câmera começa mais perto do escritório, e a abertura do jogo novo ficou mais curta (cerca de 9 toques até a primeira petição).',
+  'Com o zoom afastado, cada andar ganhou uma plaquinha com o número e o nome (ex.: "2º · Trabalhista"), e o fórum também. De perto, volta a etiqueta completa.'] });

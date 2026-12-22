@@ -141,6 +141,8 @@ window.EXPD = (() => {
     } else if (e.mes > RECESSO) {
       e.mes = 1; e.ano++; s.cont.anos = (s.cont.anos || 0) + 1;
       if (window.JOGO.faixa) JOGO.faixa('Feliz ano novo!', 'Ano ' + e.ano + ': o fórum voltou a julgar');
+      // 2.0: os julgamentos parados saem espalhados, não todos no mesmo instante
+      if (JOGO.espalharRecesso) JOGO.espalharRecesso();
       try { SOM.fanfarra(); } catch (x) { }
       if (s.jul && s.jul.length && JOGO.aviso) JOGO.aviso('O fórum voltou do recesso: ' + s.jul.length + (s.jul.length === 1 ? ' processo esperando' : ' processos esperando') + ' julgamento.', 5000);
     }

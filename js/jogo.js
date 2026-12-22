@@ -547,7 +547,7 @@ function painelRecep() {
   const marco = RECEP_MARCOS.find(m => m[0] > L);
   return `<div class="ph"><div><h2>Recepção</h2><span class="lv">Nível ${L}</span><p class="sb">É aqui que os clientes chegam e que o escritório cresce: cada nível da recepção traz mais gente, e alguns níveis liberam contratações (correspondente, recepcionista, Expedição e estagiário). Cada cliente comum paga uma consulta.</p></div><button class="x" id="pX">Fechar</button></div>
     <div class="st">${estat('Recepcionistas', nRecep(L), pr ? 'nova no nível ' + pr : '')}${estat('Consulta', R(consulta(L)), '→ ' + R(consulta(L2)))}${estat('Clientes por minuto', NF1.format(60 / intervaloCli(L)), '→ ' + NF1.format(60 / intervaloCli(L2)))}${estat('Super clientes', NF2.format(fatorSuper(L)) + '× mais', 'Dra. Sofia, TV e painel ajudam')}</div>
-    <p class="nt">${marco ? `Próxima novidade: <b>${marco[1]}</b> no nível ${marco[0]} (+${marco[2]} 💎).` : 'Todas as novidades da recepção já chegaram.'} Novidades: ${RECEP_MARCOS.map(m => (L >= m[0] ? '✓ ' : '') + m[1] + ' (' + m[0] + ')').join(' · ')}</p>
+    <p class="nt">${marco ? `Próxima novidade: <b>${marco[1]}</b> no nível ${marco[0]}${marco[0] > recorde().rec ? ` (+${marco[2]} 💎)` : ''}.` : 'Todas as novidades da recepção já chegaram.'} Novidades: ${RECEP_MARCOS.map(m => (L >= m[0] ? '✓ ' : '') + m[1] + ' (' + m[0] + ')').join(' · ')}</p>
     <div class="bt"><button class="up" id="pU" ${S.cash < c ? 'disabled' : ''}><small>Melhorar ${L} → ${L2}</small><b>${R(c)}</b></button></div>
     <h3 class="sub">Itens da recepção · ${RECEP_ITENS.filter(x => itRec(x.k)).length} de ${RECEP_ITENS.length}</h3>
     <div class="loja">${RECEP_ITENS.map(x => `<div class="item"><h3>${x.n}</h3><p>${x.d}</p>${itRec(x.k) ? '<button class="hire" disabled>Já instalado ✓</button>' : `<button class="up" id="ri_${x.k}" ${S.cash < x.c ? 'disabled' : ''}><small>Comprar</small><b>${R(x.c)}</b></button>`}</div>`).join('')}</div>`;
@@ -583,9 +583,33 @@ const TRIB = () => S.trib || (S.trib = []), DEC = () => S.dec || (S.dec = []);
 const nomesRec = a => REC_NOMES[a] || REC_NOMES[1];
 const pctR = p => Math.round(p * 100) + '%';
 const PADRAO = { imp: 'rec', neg2: 'rec', ape: 'cr', pag: 'cum' };
+const SENT_PASSO = 3;
+// 2.0: fim do recesso. Os processos que esperaram saem espalhados por até RECESSO_ESPALHA segundos,
+// em vez de todos no mesmo quadro (chamado pelo js/expediente.js na virada do ano)
+const RECESSO_ESPALHA = 20;
+function espalharRecesso() {
+  const esp = (lista, k) => { const n = lista.length; if (n < 2) return; const w = Math.min(RECESSO_ESPALHA, n * 0.25); lista.slice().sort((a, b) => a[k] - b[k]).forEach((l, i) => { l[k] += w * i / n; }); };
+  esp(S.jul, 'rest'); esp(TRIB(), 'r');
+}
 const pausaRec = () => document.body.classList.contains('em-cena') || $('dlg').open || ($('menu') && !$('menu').hidden);
+// 2.0: a fila de cartões tem limite (REC_FILA). Com ela cheia, o processo novo segue direto a
+// escolha recomendada (a mesma do coordenador), com um aviso só de tempos em tempos.
+const REC_FILA = 5;
+let autoRecN = 0, autoRecG = 0, autoRecAviso = 0;
+function decisaoDireta(d) {
+  const [, g] = aplicarRec(d, PADRAO[d.k]);
+  if (g > 0) ganhar(g);
+  autoRecN++; autoRecG += g; cacheP = '';
+}
+function avisoAutoRec() {
+  if (!autoRecN || Date.now() < autoRecAviso) return;
+  aviso((S.forum.mgr ? 'O coordenador do fórum' : 'Com a fila cheia, o escritório') + ' seguiu a escolha recomendada em ' + autoRecN + (autoRecN === 1 ? ' processo' : ' processos') + (autoRecG > 0 ? ' (' + R(autoRecG) + ' em acordos)' : '') + '.', 3500);
+  autoRecN = 0; autoRecG = 0; autoRecAviso = Date.now() + 6000;
+}
 function novaDecisao(k, v, a = Math.floor(Math.random() * Math.max(1, S.n)), g = 0) {
-  const d = { k, v, a, g, t: 0 }; DEC().push(d);
+  const d = { k, v, a, g, t: 0 };
+  if (DEC().length >= REC_FILA && !(k === 'imp' && !S.hist.improc1)) { decisaoDireta(d); return; }
+  DEC().push(d);
   if (k !== 'neg2') { pop({ imp: 'Sentença improcedente!', ape: 'O réu recorreu!', pag: 'O réu não pagou!' }[k], 28.3, 4.6, 5, 'pop tap urg'); SOM.martelo(); }
   // a primeira improcedência vira cena, e esse primeiro recurso é sempre ganho
   if (k === 'imp' && marco('improc1')) {
@@ -646,12 +670,21 @@ function fimTrib(p) {
 let recSeg = -1;
 function rodarRec(dt) {
   const T = TRIB();
-  if (T.length) { const vj = velJul(); for (let k = T.length - 1; k >= 0; k--) { const p = T[k]; p.r -= dt * vj; if (p.r <= 0) { T.splice(k, 1); fimTrib(p); } } }
+  if (T.length) { const vj = velJul(); let nt = 0; for (let k = T.length - 1; k >= 0; k--) { const p = T[k]; p.r -= dt * vj; if (p.r <= 0 && nt < SENT_PASSO) { nt++; T.splice(k, 1); fimTrib(p); } } }
+  // jogo salvo antes da 2.0 com a fila enorme: o que passa do limite segue a escolha recomendada
+  while (DEC().length > REC_FILA) decisaoDireta(DEC().pop());
+  avisoAutoRec();
   const d = DEC()[0];
   if (!d) { if (!CARD.hidden) cartao(); return; }
   if (CARD.hidden) cartao();
-  if (!pausaRec()) d.t += dt;
-  if (S.forum.mgr && d.t >= REC.espera) return decidir(PADRAO[d.k], true);
+  // 2.0: todos os cartões da fila contam o tempo juntos; o coordenador decide cada um aos 30 s
+  // (antes só o primeiro contava, 1 a cada 30 s, e a fila crescia sem fim)
+  if (!pausaRec()) DEC().forEach(x => { x.t += dt; });
+  if (S.forum.mgr && d.t >= REC.espera) {
+    decidir(PADRAO[d.k], true);
+    while (DEC().length && DEC()[0].t >= REC.espera) { const x = DEC().shift(); decisaoDireta(x); }
+    cartao(); return;
+  }
   const s = S.forum.mgr ? Math.max(0, Math.ceil(REC.espera - d.t)) : -2;
   if (s !== recSeg) { recSeg = s; txt(CARD.querySelector('.rcs-a'), s >= 0 ? 'Sem resposta, o coordenador escolhe a 1ª opção em ' + s + ' s' : 'Esperando a sua decisão'); }
 }
@@ -777,28 +810,40 @@ function alvoSel() {
   if (sel.k === 'recep') return { u: S.rec, c0: RECEP_C, r: R_LOG, hire: Infinity };
   return null;
 }
+// 2.0: recorde de níveis por área, da recepção e de andares, somando todas as filiais. Os diamantes
+// de promoção, de cada 10 níveis, das novidades da recepção e de andar pronto só vêm acima dele.
+// Jogo salvo antes da 2.0: o recorde começa no que o escritório tem agora (ninguém perde diamantes).
+function recorde() {
+  if (!S.recorde) S.recorde = { set: S.set.map(u => u.lvl), rec: S.rec.lvl, n: S.n };
+  const r = S.recorde; if (!Array.isArray(r.set)) r.set = [];
+  return r;
+}
 function melhorar() {
   const a = alvoSel(); if (!a) return;
   const n = qtd(a.c0, a.r, a.u.lvl), c = custoN(a.c0, a.r, a.u.lvl, n);
   if (S.cash < c) return;
-  const L0 = a.u.lvl;
+  const L0 = a.u.lvl, rc = recorde();
   S.cash -= c; a.u.lvl += n; S.cont.niv += n;
   if (sel.k === 'recep') {
+    // 2.0: a novidade aparece em toda filial, mas os diamantes só vêm acima do recorde
     let d = 0; const novas = RECEP_MARCOS.filter(m => L0 < m[0] && a.u.lvl >= m[0]);
-    novas.forEach(m => { d += m[2]; });
+    novas.forEach(m => { if (m[0] > rc.rec) d += m[2]; });
+    rc.rec = Math.max(rc.rec, a.u.lvl);
     syncAgentes(true); syncRecepcao(true);
-    if (d) { S.diam += d; FX.confete(7.75, 3.5, 50); SOM.fanfarra(); faixa('Recepção nova!', novas[novas.length - 1][1]); pop(novas[novas.length - 1][1] + '! +' + d + ' 💎', 7.75, 3.4, 3.5, 'pop tap urg'); }
+    if (novas.length) { S.diam += d; FX.confete(7.75, 3.5, 50); SOM.fanfarra(); faixa('Recepção nova!', novas[novas.length - 1][1]); pop(novas[novas.length - 1][1] + '!' + (d ? ' +' + d + ' 💎' : ''), 7.75, 3.4, 3.5, 'pop tap urg'); }
     capitulosRecep(L0, a.u.lvl);
   } else syncAgentes(true);
   if (sel.k === 'set') {
-    const i = sel.i, r0 = carreira(L0).i, r1 = carreira(a.u.lvl).i;
-    let d = (Math.floor(a.u.lvl / 10) - Math.floor(L0 / 10)) * DIAM_10NIV;
-    for (let r = r0 + 1; r <= r1; r++) d += PREMIO_CAR[r];
+    // 2.0: promoção e +1 a cada 10 níveis só pagam acima do recorde da área (vale para todas as filiais)
+    const i = sel.i, r0 = carreira(L0).i, r1 = carreira(a.u.lvl).i, base = Math.max(L0, rc.set[i] || 0);
+    let d = Math.max(0, Math.floor(a.u.lvl / 10) - Math.floor(base / 10)) * DIAM_10NIV;
+    for (let r = Math.max(r0, carreira(base).i) + 1; r <= r1; r++) d += PREMIO_CAR[r];
+    rc.set[i] = Math.max(rc.set[i] || 0, a.u.lvl);
     const x = i ? 9 : 14.5, y = yA(i);
-    if (d > 0) {
+    if (d > 0 || r1 > r0) {
       S.diam += d;
-      pop(r1 > r0 ? `Promoção a ${carreira(a.u.lvl).nome}! +${d} 💎` : `+${d} 💎`, x, y + 3.2, 4, 'pop tap urg');
-      if (r1 > r0) { FX.confete(x, 3, 40, y); SOM.fanfarra(); faixa('Promoção!', SETORES[i].n + ': ' + carreira(a.u.lvl).nome); aviso(`Promoção! Os advogados de ${SETORES[i].n} agora são ${carreira(a.u.lvl).nome}. +${d} diamantes.`, 4000); }
+      pop(r1 > r0 ? `Promoção a ${carreira(a.u.lvl).nome}!${d ? ' +' + d + ' 💎' : ''}` : `+${d} 💎`, x, y + 3.2, 4, 'pop tap urg');
+      if (r1 > r0) { FX.confete(x, 3, 40, y); SOM.fanfarra(); faixa('Promoção!', SETORES[i].n + ': ' + carreira(a.u.lvl).nome); aviso(`Promoção! Os advogados de ${SETORES[i].n} agora são ${carreira(a.u.lvl).nome}.${d ? ' +' + d + ' diamantes.' : ''}`, 4000); }
     }
     const m0 = nAdv(L0), m1 = nAdv(a.u.lvl);
     if (m1 > m0) {
@@ -864,16 +909,18 @@ function acelerar() {
 // o andar fica pronto quando o tempo da obra acaba (também conta com o jogo fechado)
 function checarObra(animar) {
   if (!S.obra || Date.now() < S.obra.fim) return;
-  const i = S.obra.i;
-  S.obra = null; S.n = Math.max(S.n, i + 1);
+  const i = S.obra.i, rc = recorde();
+  // 2.0: o andar só dá diamantes na primeira vez (recorde de andares de todas as filiais)
+  const pd = i + 1 > rc.n ? PREMIO_SALA : 0;
+  S.obra = null; S.n = Math.max(S.n, i + 1); rc.n = Math.max(rc.n, S.n);
   if (S.auto.rob) S.set[i].mgr = true;
-  S.diam += PREMIO_SALA;
+  S.diam += pd;
   tirarObra();
   OPER.forEach(o => o.remover()); OPER.length = 0;
   syncAgentes(animar);
   if (animar) {
     nascer(SALAS[i].g, 1.2, 'y');
-    pop('Andar pronto! +' + PREMIO_SALA + ' 💎', 9, yA(i) + 3, 5, 'pop tap urg');
+    pop('Andar pronto!' + (pd ? ' +' + pd + ' 💎' : ''), 9, yA(i) + 3, 5, 'pop tap urg');
     FX.confete(9, 3.5, 70, yA(i)); FX.brilho(9, 3.5, 18, 3, null, yA(i)); SOM.fanfarra(); faixa(ANDAR_NOME(i) + ' pronto!', SETORES[i].n);
     irPara(9, yA(i) + 1.5);
     if (CAPITULOS[i] && !window.HIST && marco('cap' + i)) setTimeout(() => mentorJanela(ANDAR_NOME(i) + ': ' + SETORES[i].n, CAPITULOS[i](), [['Continuar', 'ok']]), 1500);
@@ -1210,7 +1257,7 @@ function checarMetas(avisar) {
 }
 
 // ---------- painel de missões e conquistas ----------
-const COMO_DIAM = `<b>Como ganhar diamantes:</b> promoções dos advogados (até ${PREMIO_CAR[7]} 💎) e +1 a cada 10 níveis de área, andar novo pronto (+${PREMIO_SALA}), novidades da recepção (5 a 60), evento até o fim (+${PREMIO_EV}), missões do dia (até ${PREMIO_MIS[0] + PREMIO_MIS[1] + PREMIO_MIS[2] + BONUS_MIS} por dia), conquistas, sentenças no fórum e a Loja.`;
+const COMO_DIAM = `<b>Como ganhar diamantes:</b> promoções dos advogados (até ${PREMIO_CAR[7]} 💎) e +1 a cada 10 níveis de área, andar novo pronto (+${PREMIO_SALA}), novidades da recepção (5 a 60), estes só na primeira vez (nas filiais, só acima do seu recorde), evento até o fim (+${PREMIO_EV}), missões do dia (até ${PREMIO_MIS[0] + PREMIO_MIS[1] + PREMIO_MIS[2] + BONUS_MIS} por dia), conquistas, sentenças no fórum e a Loja.`;
 let abaMis = 'dia';
 const barra = (f, cor) => `<div class="prog"><i style="width:${(100 * Math.min(1, f)).toFixed(1)}%${cor ? ';background:' + cor : ''}"></i></div>`;
 function caixaEvento() {
@@ -1257,7 +1304,30 @@ const JUL_LB = etq('tm jul', '<b></b><i><u></u></i>');
 const TRIB_LB = etq('tm trib', '<b></b><i><u></u></i>');
 const PL = SETORES.map(() => etq('pl'));
 const PL_EXP = etq('pl');
+// 2.0: plaquinha de cada andar (pedido do Dr. Jeferson): com o zoom afastado, as etiquetas completas somem e
+// fica só uma plaquinha pequena na lateral do andar ("2º · Trabalhista"), sem receber toque. De perto, ela some.
+const PLACAS = SETORES.map(() => etq('placa')), PLACA_FOR = etq('placa');
+PLACAS.forEach(p => p.classList.add('placa')); PLACA_FOR.classList.add('placa');
+// na lateral esquerda do andar; se a lateral sair da tela, a plaquinha fica presa na borda (a 8 px)
+function porPlaca(el, y) {
+  V.set(17.5, y, 7.15).project(cam); const dir = V.x;            // lado direito do prédio
+  V.set(0.35, y, 7.15).project(cam);                             // lado esquerdo, onde fica a plaquinha
+  const xp = Math.max(8, (V.x + 1) / 2 * W);
+  const vis = V.z < 1 && Math.abs(V.y) < 1.1 && dir > -0.9 && xp < W * 0.6;
+  if (vis !== el._v) { el.style.display = vis ? '' : 'none'; el._v = vis; }
+  if (vis) el.style.transform = `translate(${xp.toFixed(1)}px,${((1 - V.y) / 2 * H).toFixed(1)}px)`;
+}
+const nomePlaca = i => (i ? i + 'º · ' : 'Térreo · ') + SETORES[i].n;
+function placas() {
+  const ver = etqA < 1;
+  for (let i = 0; i < 8; i++) {
+    const p = PLACAS[i];
+    if (ver && i < S.n) { txt(p.inn, nomePlaca(i)); porPlaca(p, yA(i) + AND * 0.62); } else por(p, 0, 0, 0, false);
+  }
+  if (ver) { txt(PLACA_FOR.inn, 'Fórum'); por(PLACA_FOR, 28.3, 8.6, 4.6); } else por(PLACA_FOR, 0, 0, 0, false);
+}
 function etiquetas() {
+  placas();
   const alvoTut = window.HIST ? chipDe(HIST.alvo()) : S.tut < 9 ? (passoTut() || [])[2] : null;
   [CHIP_EXP, CHIP_FOR, CHIP_REC, ...(window.ESTAC ? [ESTAC.chip] : [])].forEach(c => c.inn.classList.toggle('pulse', c === alvoTut));
   if (window.ESTAC) ESTAC.quadro();
@@ -1332,11 +1402,14 @@ const zoom = f => { CAM.d *= f; limitar(); };
 function enquadrar(tudo) {
   const t = Math.tan(cam.fov * Math.PI / 360), asp = W / H;
   if (asp < 0.9) { CAM.d = 9.6 / (t * asp); CAM.tx = 8.2; }
-  else { const larg = asp > 1.15 ? 35 : 26; CAM.d = (larg / 2) / (t * asp); CAM.tx = asp > 1.15 ? 15 : 10; }
+  // 2.0: a visão normal fica mais perto (o escritório grande na tela, com o fórum ao lado);
+  // o botão "Prédio" (tudo) continua mostrando o prédio inteiro, como antes
+  else if (tudo) { const larg = asp > 1.15 ? 35 : 26; CAM.d = (larg / 2) / (t * asp); CAM.tx = asp > 1.15 ? 15 : 10; }
+  else { const larg = asp > 1.15 ? 25.5 : 21; CAM.d = (larg / 2) / (t * asp); CAM.tx = asp > 1.15 ? 14.5 : 10.5; }
   // botão "Prédio": cabe também a altura inteira (do térreo ao telhado)
   if (tudo) CAM.d = Math.max(CAM.d, (yA(TOPO) + 7) / (2 * t));
   CAM.d = Math.min(CAM.d, 120);
-  const hv = CAM.d * t; CAM.ty = Math.max(2, hv - 4.2);
+  const hv = CAM.d * t; CAM.ty = Math.max(2, hv - (tudo ? 4.2 : 5.8));
   irAlvo = null; limitar();
 }
 const PTR = new Map(); let arr = null, pinca = null;
@@ -1422,7 +1495,7 @@ function acao(e) {
     return;
   }
   if (id === 'lH') { if (S.diam >= 10) { S.diam -= 10; ganhar(maleta(), COFRE.x, COFRE.y + 0.8, COFRE.z); FX.moedas(7.75, 3, 5, maleta()); cacheP = ''; } return; }
-  if (id === 'fA') { const g = repGanho(); if (S.n < 4 || g < 1) return; return janela('Abrir filial em ' + cidade(S.filial + 1).replace('Filial ', '') + '?', `<p>Você ganha <b>${g} estrelas de reputação</b> e a cidade nova dobra tudo. O dinheiro, os andares, os níveis, os coordenadores e as automações recomeçam do zero. Diamantes, Super Gerentes e Passe VIP continuam.</p>`, [['Agora não', 'no'], ['Abrir a filial', 'ok', abrirFilial]]); }
+  if (id === 'fA') { const g = repGanho(); if (S.n < 4 || g < 1) return; return janela('Abrir filial em ' + cidade(S.filial + 1).replace('Filial ', '') + '?', `<p>Você ganha <b>${g} estrelas de reputação</b> e a cidade nova dobra tudo. O dinheiro, os andares, os níveis, os coordenadores e as automações recomeçam do zero. Diamantes, Super Gerentes e Passe VIP continuam.</p><p>Promoções, níveis de 10 em 10, novidades da recepção e andares prontos só dão diamantes de novo quando passarem do seu recorde.</p>`, [['Agora não', 'no'], ['Abrir a filial', 'ok', abrirFilial]]); }
   if (id.startsWith('ri_')) { const x = RECEP_ITENS.find(y => 'ri_' + y.k === id); if (x && !itRec(x.k) && S.cash >= x.c) { S.cash -= x.c; S.rec.itens[x.k] = 1; syncRecepcao(true); SOM.fanfarra(); aviso(x.n + ' instalado! ' + x.d, 4000); cacheP = ''; } return; }
   if (id.startsWith('a_')) { const a = AUTO.find(x => 'a_' + x.k === id); if (a && !S.auto[a.k] && S.cash >= a.c) { S.cash -= a.c; S.auto[a.k] = true; SOM.fanfarra(); faixa('Automação instalada!', a.n); if (a.k === 'rob') for (let i = 0; i < S.n; i++) S.set[i].mgr = true; syncCoord(); cacheP = ''; } return; }
   if (id === 'dO') { const c = custoObraD(); if (S.obra && S.diam >= c) { S.diam -= c; S.obra.fim = Date.now(); } return; }
@@ -1453,7 +1526,8 @@ document.addEventListener('click', e => { if (e.detail === 0 && e.target.closest
 // ---------- filial: o prédio recomeça do térreo ----------
 function abrirFilial() {
   const g = repGanho(); if (S.n < 4 || g < 1) return;
-  const fica = { diam: S.diam, vip: S.vip, superG: S.superG, stars: S.stars, rep: S.rep + g, filial: S.filial + 1, lifeTot: S.lifeTot, julgados: S.julgados, buy: S.buy, tut: 9, cont: S.cont, conq: S.conq, mis: S.mis, ev: S.ev, nome: S.nome, adv: S.adv, trat: S.trat, hist: S.hist, hist2: S.hist2, notas: S.notas, expd: S.expd };
+  recorde();
+  const fica = { recorde: S.recorde, diam: S.diam, vip: S.vip, superG: S.superG, stars: S.stars, rep: S.rep + g, filial: S.filial + 1, lifeTot: S.lifeTot, julgados: S.julgados, buy: S.buy, tut: 9, cont: S.cont, conq: S.conq, mis: S.mis, ev: S.ev, nome: S.nome, adv: S.adv, trat: S.trat, hist: S.hist, hist2: S.hist2, notas: S.notas, expd: S.expd };
   limparTudo(); S = Object.assign(novo(), fica); S.cash = 10 * multG();
   salvar(); syncAgentes(); selecionar(null); aplicarNomes(); enquadrar();
   FX.confete(9, 3, 70); FX.confete(14.5, 3, 40);
@@ -1466,14 +1540,25 @@ function maleta() {
 }
 
 // ---------- janela (diálogo) ----------
+// 2.0: uma janela por vez. Se já houver uma aberta, a nova espera na fila e aparece quando ela fechar
+// (antes, a nova passava por cima e a de baixo sumia). Janela obrigatória só fecha pelo botão:
+// o Esc é barrado e, se o aparelho fechar mesmo assim (botão voltar), ela volta na hora.
+const FILA_J = [];
 function janela(titulo, html, btns, obrig) {
-  const d = $('dlg'); $('dT').textContent = titulo; $('dB').innerHTML = ico(html);
-  d._obrig = !!obrig;
+  const d = $('dlg');
+  if (d.open) { FILA_J.push([titulo, html, btns, obrig]); return; }
+  $('dT').textContent = titulo; $('dB').innerHTML = ico(html);
+  d._obrig = !!obrig; d._botao = false;
   const z = $('dBtns'); z.innerHTML = '';
-  btns.forEach(([t, c, fn]) => { const b = document.createElement('button'); b.textContent = t; b.className = c; b.onclick = () => { d.close(); fn && fn(); }; z.appendChild(b); });
-  if (!d.open) d.showModal();
+  btns.forEach(([t, c, fn]) => { const b = document.createElement('button'); b.textContent = t; b.className = c; b.onclick = () => { d._botao = true; d.close(); fn && fn(); }; z.appendChild(b); });
+  d.showModal();
 }
 $('dlg').addEventListener('cancel', e => { if ($('dlg')._obrig) e.preventDefault(); });
+$('dlg').addEventListener('close', () => {
+  const d = $('dlg');
+  if (d._obrig && !d._botao) { setTimeout(() => { if (!d.open) d.showModal(); }, 0); return; }
+  setTimeout(() => { if (!d.open && FILA_J.length) janela(...FILA_J.shift()); }, 0);
+});
 $('dlg').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); const b = $('dBtns').querySelector('.ok'); if (b) b.click(); } });
 
 // ---------- ganho com o jogo fechado ----------
@@ -1492,14 +1577,31 @@ function offline2(segs) {
   const v = Math.min(prod, pr, fo) * t * vip * (1 + 0.2 * st('plant'));
   const vp = v > 0 && isFinite(v) ? v : 0, vt = vp + rt.g;
   if (!(vt > 0) || !isFinite(vt)) return;
-  janela('Bem-vindo de volta!', `<p>Você ficou fora ${fmtT(segs)}${segs > tetoOff() ? ' (contam no máximo ' + fmtT(tetoOff()) + ')' : ''}. Seus coordenadores mantiveram o escritório funcionando${vip > 1 ? ' (em dobro, pelo Passe VIP)' : ''}:</p><div class="big">${R(vt)}</div>${rt.n ? `<p>Nos tribunais, pela escolha padrão: ${rt.ok} ${rt.ok === 1 ? 'decisão' : 'decisões'} a favor em ${rt.n} ${rt.n === 1 ? 'processo' : 'processos'} (${R(rt.g)} incluídos acima).</p>` : rt.g > 0 ? `<p>Inclui ${R(rt.g)} de acordos fechados pelo coordenador.</p>` : ''}`,
-    [['Receber honorários', 'ok', () => { ganhar(vt, COFRE.x, COFRE.y + 0.8, COFRE.z); salvar(); }]]);
+  // 2.0: o valor fica guardado no jogo salvo (S.volta) até o jogador tocar em "Receber".
+  // Se voltar de novo antes disso, os valores se somam numa janela só.
+  const o = S.volta || (S.volta = { v: 0, s: 0, n: 0, ok: 0, g: 0, vip: 0, teto: 0 });
+  o.v += vt; o.s += segs; o.n += rt.n; o.ok += rt.ok; o.g += rt.g; if (vip > 1) o.vip = 1; if (segs > tetoOff()) o.teto = tetoOff();
+  salvar();
+  mostrarVolta();
+}
+// a janela "Bem-vindo de volta" só aparece quando não há outra janela, cena ou o menu na frente
+let voltaNaTela = false;
+const telaLivre = () => !$('dlg').open && !document.body.classList.contains('em-cena') && !($('menu') && !$('menu').hidden) && !document.hidden;
+function mostrarVolta() {
+  const o = S.volta;
+  if (!o || voltaNaTela || !jogando || !telaLivre()) return;
+  voltaNaTela = true;
+  janela('Bem-vindo de volta!', `<p>Você ficou fora ${fmtT(o.s)}${o.teto ? ' (contam no máximo ' + fmtT(o.teto) + ')' : ''}. Seus coordenadores mantiveram o escritório funcionando${o.vip ? ' (em dobro, pelo Passe VIP)' : ''}:</p><div class="big">${R(o.v)}</div>${o.n ? `<p>Nos tribunais, pela escolha padrão: ${o.ok} ${o.ok === 1 ? 'decisão' : 'decisões'} a favor em ${o.n} ${o.n === 1 ? 'processo' : 'processos'} (${R(o.g)} incluídos acima).</p>` : o.g > 0 ? `<p>Inclui ${R(o.g)} de acordos fechados pelo coordenador.</p>` : ''}`,
+    [['Receber honorários', 'ok', () => { voltaNaTela = false; const v = S.volta ? S.volta.v : 0; delete S.volta; if (v > 0) ganhar(v, COFRE.x, COFRE.y + 0.8, COFRE.z); salvar(); }]], true);
 }
 
 // ---------- salvar e carregar ----------
 function retrato() {
   const c = JSON.parse(JSON.stringify(S));
-  c.last = Date.now();
+  // 2.0: "last" é o último momento em que o jogo andou de verdade. Com o app em segundo plano o
+  // relógio do jogo para, mas o salvamento continua: antes ele gravava a hora atual e, se o
+  // celular fechasse o app ali, aquele tempo nunca era pago.
+  c.last = Math.min(Date.now(), vivo);
   c.exp += EST.reduce((a, e) => a + e.load, 0) + COR.reduce((a, e) => a + e.load, 0);
   // petição que o advogado leva a pé ao fórum: vira processo em julgamento
   ADV[0].forEach(a => { if (a.st === 'forum' && a.p.carga.visible) c.jul.push({ v: valorEf(0, S.set[0].lvl), rest: JUL_SEG, total: JUL_SEG }); });
@@ -1607,7 +1709,9 @@ function logica(dt) {
   EST.forEach(e => e.p.estatua(lod && e.st === 'casa' && e.ag.livre()));
   COR.forEach(e => e.p.estatua(lod && e.st === 'casa' && e.ag.livre()));
   const vj = velJul();
-  for (let k = S.jul.length - 1; k >= 0; k--) { const l = S.jul[k]; l.rest -= dt * vj; if (l.rest <= 0) { S.jul.splice(k, 1); sentenca(l.v); } }
+  // 2.0: no máximo SENT_PASSO sentenças por passo; as outras saem nos passos seguintes (sem travadinha)
+  let ns = 0;
+  for (let k = S.jul.length - 1; k >= 0; k--) { const l = S.jul[k]; l.rest -= dt * vj; if (l.rest <= 0 && ns < SENT_PASSO) { ns++; S.jul.splice(k, 1); sentenca(l.v); } }
   rodarRec(dt);
   avancarTut();
   checarObra(true); animarNevoa(dt); animarNasc(dt);
@@ -1636,8 +1740,11 @@ function logica(dt) {
 }
 function quadro(agora) {
   let dt = (agora - antes) / 1000; antes = agora;
+  // 2.0: o tempo parado conta. Mais de 10 s: ganho com o jogo fechado (janela "Bem-vindo de volta").
+  // De 1 a 10 s (antes descartado): o jogo anda esse tempo de verdade, em passos de 0,05 s.
   if (dt > 10) { offline(dt); dt = 0; }
-  let resto = Math.min(dt, 1);
+  vivo = Date.now();
+  let resto = Math.min(dt, 10);
   while (resto > 0) { const p = Math.min(resto, 0.05); logica(p); resto -= p; }
   const fd = Math.min(dt, 0.1);
   if (irAlvo) { CAM.tx += (irAlvo.x - CAM.tx) * Math.min(1, dt * 3); CAM.ty += (irAlvo.y - CAM.ty) * Math.min(1, dt * 3); limitar(); if (Math.hypot(irAlvo.x - CAM.tx, irAlvo.y - CAM.ty) < 0.05) irAlvo = null; }
@@ -1652,7 +1759,7 @@ function quadro(agora) {
   render.render(cena, cam);
   etqZoom(); etiquetas(); hud();
   if (agora - ultPainel > 250) { ultPainel = agora; painel(); }
-  if (agora - ultMeta > 1000) { ultMeta = agora; checarMetas(true); if (window.HIST) HIST.tick(); }
+  if (agora - ultMeta > 1000) { ultMeta = agora; checarMetas(true); if (window.HIST) HIST.tick(); if (S.volta) mostrarVolta(); }
   requestAnimationFrame(quadro);
 }
 
@@ -1671,9 +1778,10 @@ function mostrarNotas(depois) {
       setTimeout(depois, 350);
     }]], true);
 }
-let offlineSeg = 0;
+let offlineSeg = 0, jogando = false, vivo = Date.now();
 // o que acontece ao tocar em Jogar no menu: notas novas, ganho com o jogo fechado, história do mentor
 function aoJogar() {
+  jogando = true;
   mostrarNotas(() => {
     if (window.HIST) HIST.ligar();
     if (S.migrado) {
@@ -1681,7 +1789,7 @@ function aoJogar() {
       mentorJanela('Novidade: o escritório virou um prédio!', `<p>Nesta versão o escritório começa pequeno, só com a recepção e a sua sala, e ganha um andar a cada etapa. Por isso o jogo recomeça do zero.</p><p>Você <b>manteve</b>: ${fmtD(m.diam)} diamantes${m.stars ? ', ' + m.stars + ' Super Gerente' + (m.stars > 1 ? 's' : '') : ''}${S.vip > Date.now() ? ', o Passe VIP' : ''} e as conquistas já ganhas. Uma cópia do jogo antigo ficou guardada no aparelho.</p>`, [['Conhecer o mentor', 'ok', abertura]], true);
       delete S.migrado; salvar();
     } else if (!S.nome) abertura();
-    else offline(offlineSeg);
+    else { const f = S.fora || 0; delete S.fora; offline(f); mostrarVolta(); }
   });
 }
 function iniciar(d) {
@@ -1696,6 +1804,8 @@ function iniciar(d) {
   checarMetas(false); auraN = -1;
   // as janelas (notas, ganho offline, mentor) esperam o jogador tocar em Jogar no menu
   offlineSeg = (Date.now() - (S.last || Date.now())) / 1000;
+  // 2.0: o tempo fora fica guardado no save até o Jogar (se o app fechar no menu, não se perde)
+  if (offlineSeg > 0 && S.nome) S.fora = (S.fora || 0) + offlineSeg;
   window.claude?.hot?.snapshot?.(() => retrato());
   setInterval(salvar, 5000);
   addEventListener('pagehide', salvar);
@@ -1705,7 +1815,7 @@ function iniciar(d) {
   requestAnimationFrame(quadro);
 }
 // o menu (js/menu.js) usa estas funções
-window.JOGO = { jogar: aoJogar, salvar, somBotao, clicar: id => acao({ target: $(id) }) };
+window.JOGO = { espalharRecesso: () => espalharRecesso(), jogar: aoJogar, salvar, somBotao, clicar: id => acao({ target: $(id) }) };
 // o modo história (js/historia.js) usa estas
 const chipDe = k => !k ? null : k.startsWith('sala') ? CHIPS[+k.slice(4)] : { forum: CHIP_FOR, recep: CHIP_REC, prot: CHIP_EXP, obra: CHIP_OBRA, stars: CHIP_COB, est: window.ESTAC && ESTAC.chip }[k] || null;
 Object.assign(window.JOGO, {
@@ -1713,7 +1823,7 @@ Object.assign(window.JOGO, {
   ganhar: v => { ganhar(v, COFRE.x, COFRE.y + 0.8, COFRE.z); FX.moedas(7.75, 3, 5, v); },
   confete: () => { FX.confete(9, 3, 60); FX.confete(14.5, 3, 30); },
   ir: (onde, i) => onde === 'juizado' ? irJuizado() : onde === 'rec' ? irRec() : onde === 'forum' ? irForum() : onde === 'exp' ? irPara(3, 2.5)
-    : onde === 'est' ? (window.ESTAC && ESTAC.irEst()) : onde === 'rua' ? irPara(17, 2.5) : onde === 'predio' ? enquadrar(true) : onde === 'cob' ? irPara(9, yCob() + 1.5) : onde === 'andar' ? (i ? irPara(9, yA(i) + 1.5) : irJuizado()) : null
+    : onde === 'est' ? (window.ESTAC && ESTAC.irEst()) : onde === 'rua' ? irPara(17, 2.5) : onde === 'predio' ? enquadrar(true) : onde === 'perto' ? enquadrar() : onde === 'cob' ? irPara(9, yCob() + 1.5) : onde === 'andar' ? (i ? irPara(9, yA(i) + 1.5) : irJuizado()) : null
 });
 // para testes no navegador: abrir com ?dev
 if (/[?&]dev/.test(location.search)) window.DEV = { CAM, irPara, S: () => S, FX, selecionar, ADV, faixa, pop, render, enquadrar, syncAgentes, salvar, EST, COR, fala, quadro };

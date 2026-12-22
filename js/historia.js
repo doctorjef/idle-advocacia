@@ -138,21 +138,19 @@ const HIST = (() => {
   ];
   const CAPS = [
     { t: 'Aprovad{o}!', ini: [
+        // 2.0: abertura curta (cerca de 9 toques, antes 15), decisão do Dr. Jeferson: falas juntas,
+        // ficam o cartão da OAB, o nome, a vocação e a escolha da resposta à Dona Rosa
         { card: 'oab' },
-        f('otavio', 'Parabéns! Vi o seu nome na lista dos aprovados da OAB. Lembrei do dia em que vi o meu, há mais de quarenta anos.', 'predio'),
-        P.o('Eu sou o Dr. Otávio. Advoguei a vida inteira nesta cidade e hoje estou aposentado. Se você quiser, eu ajudo você a começar.'),
+        f('otavio', 'Parabéns pela aprovação na OAB! Eu sou o Dr. Otávio: advoguei a vida inteira nesta cidade e hoje estou aposentado. Se você quiser, eu ajudo você a começar.', 'perto'),
         { form: 'nomes' },
-        P.o('Muito prazer, {dr}! Antes de tudo, me diga uma coisa:'),
-        VOC_ESC,
-        f('otavio', 'Consegui para você uma salinha no térreo deste prédio: a recepção e a sua mesa, no Juizado Cível. O resto ainda é obra fechada.', 'juizado'),
-        f('rosa', 'Com licença… é aqui o escritório novo? Comprei uma geladeira que veio com defeito e a loja não quer trocar.', 'rec'),
-        f('rosa', 'Já fui lá três vezes. Disseram que o problema é meu.'),
+        Object.assign({}, VOC_ESC, { t: 'Muito prazer, {dr}! Me diga uma coisa: por que você escolheu a advocacia?' }),
+        f('rosa', 'Com licença… é aqui o escritório novo? Comprei uma geladeira com defeito e a loja não quer trocar. Já fui lá três vezes!', 'rec'),
         escolha('rosa', 'eu', 'O que você responde à Dona Rosa?', [
           { t: 'Pode deixar: eu aceito o seu caso.', b: 'din', r: [r('rosa', 'Deus lhe pague! Tome, a consulta. É pouco, mas é de coração.')] },
-          { t: 'Aceito, e a consulta é por minha conta.', b: 'diam', r: [r('rosa', 'Que pessoa boa! Vou falar de você para a vizinhança inteira.'), r('otavio', 'Gentileza também é investimento, {voce}.')] },
+          { t: 'Aceito, e a consulta é por minha conta.', b: 'diam', r: [r('rosa', 'Que pessoa boa! Vou falar de você para a vizinhança inteira.')] },
           { t: 'Aceito, e já vou peticionar agora mesmo!', b: 'imp', r: [r('otavio', 'Esse é o espírito! Aproveite o embalo: por alguns minutos tudo rende em dobro.')] }
         ]),
-        f('otavio', 'Mãos à obra: toque na sua sala para peticionar. O prazo aparece em cima da sua cabeça.', 'juizado')
+        f('otavio', 'Esta é a sua sala, no Juizado Cível; o resto do prédio ainda é obra. Toque nela para peticionar: o prazo aparece em cima da sua cabeça.', 'juizado')
       ],
       m: [
         { t: 'Peticione: toque na sua sala', p: s => [s.taps > 0 || s.cont.pet > 0 || s.julgados > 0 ? 1 : 0, 1], alvo: 'sala0', um: 1 },
@@ -429,7 +427,7 @@ const HIST = (() => {
   function irCam(c) {
     if (!c) return;
     const s = S();
-    if (c === 'juizado' || c === 'rec' || c === 'forum' || c === 'exp' || c === 'rua' || c === 'predio' || c === 'cob' || c === 'est') return G().ir(c);
+    if (c === 'juizado' || c === 'rec' || c === 'forum' || c === 'exp' || c === 'rua' || c === 'predio' || c === 'perto' || c === 'cob' || c === 'est') return G().ir(c);
     if (c === 'obra') return G().ir('andar', Math.min(s.n, 7));
     if (c.startsWith('andar')) return G().ir('andar', +c.slice(5));
   }
