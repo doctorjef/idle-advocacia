@@ -159,9 +159,20 @@ const VIAGEM = (() => {
   // a próxima missão no balão de dicas (no lugar da história, que espera no Brasil)
   function passo() {
     const p = PAIS(), f = (S().pass || { mis: {} }).mis[paisAgora()] || {}; if (!p.missoes) return null;
-    const j = p.missoes.findIndex((m, i) => !f[i]); if (j < 0) return null;
+    const j = p.missoes.findIndex((m, i) => !f[i]);
+    // 2.8: com as missões feitas, aponta o próximo país (quando ele já abriu e ainda não foi visitado)
+    if (j < 0) { const q = proximo(); return q && !PAISES[q].breve && !mundo(q) && !falta(q) ? ['Próxima viagem: ' + PAISES[q].nome, () => J.selecionar({ k: 'pass' }), true, 'vp' + q] : null; }
     const m = p.missoes[j], [a, b] = m.p(S());
     return [p.missaoDe + ' · ' + m.t + (b > 1 ? ' (' + Math.min(a, b) + ' de ' + b + ')' : ''), () => J.selecionar(m.alvo || { k: 'pass' }), true, 'v' + paisAgora() + j];
+  }
+  // 2.8: o país que vem depois deste, se ele já abriu, e a frase do painel de filiais para quem está na última cidade
+  const proximo = () => ORDEM_PAISES[ORDEM_PAISES.indexOf(paisAgora()) + 1];
+  const pronto = () => { const q = proximo(); return !!(q && !PAISES[q].breve && !falta(q)); };
+  function adiante() {
+    const q = proximo(); if (!q) return 'Você chegou ao último país.'; const p = PAISES[q];
+    if (p.breve) return `Este é o último país por enquanto. <b>${p.nome}</b> chega numa próxima versão.`;
+    if (mundo(q)) return `<b>${p.nome}</b>: o seu escritório de lá está guardado, esperando você voltar.`;
+    return pronto() ? `<b>${p.nome}</b> já está no Passaporte. O escritório daqui fica guardado, e você volta quando quiser.` : `Próximo país: <b>${p.nome}</b>. Para abrir: ${falta(q).replace(/^./, c => c.toLowerCase())}.`;
   }
   // conquistas de países (os nomes estão em CONQ, no arquivo de cada país)
   function conq(g) {
@@ -186,7 +197,7 @@ const VIAGEM = (() => {
     const a = PAISES[paisAgora()], at = paisAgora();
     const arcos = ORDEM_PAISES.slice(1).map((k, i) => { const p = PAISES[ORDEM_PAISES[i]], q = PAISES[k], x1 = px(p.lon), y1 = py(p.lat), x2 = px(q.lon), y2 = py(q.lat); return `<path class="rt${mundo(k) ? ' foi' : ''}" d="M${x1.toFixed(1)} ${y1.toFixed(1)}Q${((x1 + x2) / 2).toFixed(1)} ${(Math.min(y1, y2) - 16).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}"/>`; }).join('');
     const pinos = ORDEM_PAISES.map(k => { const p = PAISES[k], x = px(p.lon), y = py(p.lat); return `<circle class="pn ${k === at ? 'aqui' : p.breve ? 'breve' : liberado(k) || MODO_TESTE ? 'pode' : 'fecha'}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${k === at ? 6 : p.breve ? 3.4 : 5}"/>`; }).join('');
-    const rot = ['br', 'pt', 'us'].map(k => { const p = PAISES[k], e = k !== 'br'; return `<text x="${(px(p.lon) + (e ? -9 : 10)).toFixed(1)}" y="${(py(p.lat) + 4).toFixed(1)}" text-anchor="${e ? 'end' : 'start'}">${p.nome}</text>`; }).join('');
+    const rot = ORDEM_PAISES.filter(k => !PAISES[k].breve).map(k => { const p = PAISES[k], e = k !== 'br' && k !== 'fr'; return `<text x="${(px(p.lon) + (e ? -9 : 10)).toFixed(1)}" y="${(py(p.lat) + (k === 'gb' ? 0 : k === 'fr' ? 7 : 4)).toFixed(1)}" text-anchor="${e ? 'end' : 'start'}">${p.nome}</text>`; }).join('');
     return `<div><svg class="mundi" viewBox="0 0 368 156" role="img" aria-label="Mapa-múndi. Você está ${a.de}.">${terra}${arcos}${pinos}${rot}</svg></div>`;
   }
   const abas = q => `<div class="abas" role="tablist"><button id="vA_cid" role="tab" aria-selected="${q === 'cid'}">Cidades ${PAIS().de}</button><button id="vA_pass" role="tab" aria-selected="${q === 'pass'}">Passaporte</button></div>`;
@@ -248,7 +259,7 @@ const VIAGEM = (() => {
   const look = () => { const l = PAIS().looks; return l ? l[Math.floor(Math.random() * l.length)] : null; };
 
   return {
-    ligar: j => { J = j; }, LOCAIS, mudar, mundo, falta, liberado, fora, pass, tick, multRegra, obstaculo, pilula, metas, passo, conq, painel, abas, acao, vestir, mapa, carro, look, listaMissoes, limparRegra,
+    ligar: j => { J = j; }, LOCAIS, mudar, mundo, falta, liberado, fora, pass, tick, multRegra, obstaculo, pilula, metas, passo, conq, painel, abas, acao, vestir, adiante, pronto, mapa, carro, look, listaMissoes, limparRegra,
     regra: V // para os testes
   };
 })();

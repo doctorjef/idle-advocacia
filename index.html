@@ -52,9 +52,9 @@ h1,h2{font-family:Rubik,Inter,sans-serif;margin:0;line-height:1.05}
 #hud h1{font-size:20px;font-weight:800;flex:1 1 auto}
 #hud h1 small{display:block;font:500 12px Inter,sans-serif;opacity:.85;margin-top:2px}
 .money{text-align:right}
-#cash{font:800 clamp(24px,5vw,34px) Rubik,sans-serif;color:var(--gold);line-height:1;display:inline-block;transform-origin:left center}
+#cash{font:800 clamp(24px,5vw,34px) Rubik,sans-serif;color:var(--gold);line-height:1;display:inline-block;transform-origin:center}
 #cash.pulsa{animation:pulsa .32s ease-out}
-@keyframes pulsa{40%{transform:scale(1.14);filter:brightness(1.35)}}
+@keyframes pulsa{40%{transform:scale(1.05);filter:brightness(1.35)}}
 #rate{font-size:12px;opacity:.9}
 .buy,.cams{display:flex;gap:3px;background:#0003;border-radius:12px;padding:3px}
 .buy button,.cams button{background:transparent;color:#fff;min-height:38px;min-width:42px;padding:4px 9px;font-weight:700;font-size:14px}
@@ -615,31 +615,33 @@ body.em-cena #ov .lb.abre{visibility:hidden}
 <script>
 if (!window.THREE) document.getElementById('carregando').textContent = 'Não foi possível carregar o 3D. Verifique a internet e abra de novo.';
 </script>
-<script src="js/dados.js?v=51"></script>
-<script src="js/paises.js?v=51"></script>
-<script src="js/opcoes.js?v=51"></script>
-<script src="js/mundo.js?v=51"></script>
-<script src="js/cenario.js?v=51"></script>
-<script src="js/pessoas.js?v=51"></script>
-<script src="js/GLTFLoader.js?v=51"></script>
-<script src="js/SkeletonUtils.js?v=51"></script>
-<script src="js/visual.js?v=51"></script>
-<script src="js/icones.js?v=51"></script>
-<script src="js/som.js?v=51"></script>
-<script src="js/efeitos.js?v=51"></script>
-<script src="js/estacionamento.js?v=51"></script>
-<script src="js/historia.js?v=51"></script>
-<script src="js/velocidade.js?v=51"></script>
-<script src="js/pais-pt.js?v=51"></script>
-<script src="js/pais-us.js?v=51"></script>
-<script src="js/casos.js?v=51"></script>
-<script src="js/jogo.js?v=51"></script>
-<script src="js/expediente.js?v=51"></script>
+<script src="js/dados.js?v=52"></script>
+<script src="js/paises.js?v=52"></script>
+<script src="js/opcoes.js?v=52"></script>
+<script src="js/mundo.js?v=52"></script>
+<script src="js/cenario.js?v=52"></script>
+<script src="js/pessoas.js?v=52"></script>
+<script src="js/GLTFLoader.js?v=52"></script>
+<script src="js/SkeletonUtils.js?v=52"></script>
+<script src="js/visual.js?v=52"></script>
+<script src="js/icones.js?v=52"></script>
+<script src="js/som.js?v=52"></script>
+<script src="js/efeitos.js?v=52"></script>
+<script src="js/estacionamento.js?v=52"></script>
+<script src="js/historia.js?v=52"></script>
+<script src="js/velocidade.js?v=52"></script>
+<script src="js/pais-pt.js?v=52"></script>
+<script src="js/pais-us.js?v=52"></script>
+<script src="js/pais-gb.js?v=52"></script>
+<script src="js/pais-fr.js?v=52"></script>
+<script src="js/casos.js?v=52"></script>
+<script src="js/jogo.js?v=52"></script>
+<script src="js/expediente.js?v=52"></script>
 <script>
 document.querySelectorAll('[data-ic]').forEach(e => e.insertAdjacentHTML('afterbegin', ICO[e.dataset.ic]));
 { const h = document.getElementById('hud'), f = () => document.documentElement.style.setProperty('--hudh', h.offsetHeight + 'px'); new ResizeObserver(f).observe(h); f(); }
 </script>
-<script src="js/menu.js?v=51"></script>
-<script src="js/atualizacao.js?v=51"></script>
+<script src="js/menu.js?v=52"></script>
+<script src="js/atualizacao.js?v=52"></script>
 </body>
 </html>

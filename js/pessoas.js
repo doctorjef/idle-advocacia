@@ -319,7 +319,7 @@ class Agente {
       p.g.rotation.y += dif * Math.min(1, dt * 10);
     }
     p.g.position.set(this.x, this.y, this.z);
-    p.pose(d > st ? 'andar' : 'parado', d > st ? dt * Math.max(0.8, Math.min(1.6, this.vel / 1.8)) : dt);
+    p.pose(d > st ? (this.vel > 4.6 && p.M ? 'correr' : 'andar') : 'parado', d > st ? dt * Math.max(0.8, Math.min(1.6, this.vel / 1.8)) : dt);
   }
   olhar(x, z) { this.p.g.rotation.y = Math.atan2(x - this.x, z - this.z); }
 }

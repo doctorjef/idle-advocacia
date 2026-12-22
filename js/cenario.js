@@ -108,7 +108,7 @@ const CENARIO = (() => {
     const g = new THREE.PlaneGeometry(w, d, 1, 8); g.rotateX(-PI / 2);
     const p = g.attributes.position, u = g.attributes.uv, cor = [];
     for (let k = 0; k < p.count; k++) {
-      const f = 0.5 - p.getZ(k) / d; // 0 na margem, 1 no fundo
+      const f = Math.max(0, 0.5 - p.getZ(k) / d); // 0 na margem, 1 no fundo (nunca negativo: a cor virava preto)
       const c = mistura(raso, fundo, o.rapido ? Math.min(1, f * o.rapido) : Math.pow(f * 3.2, 0.8)).convertSRGBToLinear(); cor.push(c.r, c.g, c.b);
       u.setXY(k, u.getX(k) * w / 16, u.getY(k) * d / 11);
     }
@@ -769,7 +769,7 @@ const CENARIO = (() => {
     filial = f; if (G && cfg.nome === nome) return;
     apagar();
     const M = MAPAS[nome] || MAPAS.curitiba; sem = 1000 + nome.length * 77 + nome.charCodeAt(0);
-    cfg = { nome, ceu: new THREE.Color(M.ceu || 0xcfe9f6), azul: lin(new THREE.Color(M.ceu || 0xcfe9f6).offsetHSL(0, 0.05, -0.1).getHex()), forca: M.forca || 0, tarde: M.tarde ? new THREE.Color(M.tarde) : null, brasa: M.tarde ? lin(M.tarde) : null };
+    cfg = { nome, upd: M.upd, ceu: new THREE.Color(M.ceu || 0xcfe9f6), azul: lin(new THREE.Color(M.ceu || 0xcfe9f6).offsetHSL(0, 0.05, -0.1).getHex()), forca: M.forca || 0, tarde: M.tarde ? new THREE.Color(M.tarde) : null, brasa: M.tarde ? lin(M.tarde) : null };
     cena.fog.near = (M.neblina || [110, 380])[0]; cena.fog.far = (M.neblina || [110, 380])[1];
     G = new THREE.Group(); b = novosBlocos(); M.f();
     Object.keys(FAB).forEach(k => { const B = b['_' + k]; if (!B || B.vazio()) return; const m = FAB[k](), me = B.malha(m, k === 'S', G); me.receiveShadow = k === 'S' || k === 'A'; if (k === 'V') cfg.vidro = m; if (k === 'C') cfg.sobrado = m; if (k === 'Z') cfg.azulejo = m; });
@@ -787,6 +787,7 @@ const CENARIO = (() => {
     tempo += dt;
     if (AG && !POUCO) { AG.t.offset.x = (tempo * 0.012) % 1; AG.t.offset.y = (tempo * 0.02) % 1; }
     if (ESP && !POUCO) ESP.l.forEach(e => { e.me.position.z = e.z + Math.sin(tempo * 0.7 + e.f) * e.a; });
+    if (cfg.upd) cfg.upd(dt, n); // 2.8: movimento próprio de um mapa (a torre de Paris)
     andam.forEach(a => { const p = a.me.position; p.x += a.v * dt; if (a.volta) { if (p.x > a.x1) { p.x = a.x1; a.v = -a.v; } else if (p.x < a.x0) { p.x = a.x0; a.v = -a.v; } } else if (p.x > a.x1) p.x = a.x0; if (a.rampa) p.y = a.y + (p.x - a.x0) * a.rampa; else if (a.sobe) p.y = a.y + Math.sin(tempo * 1.3) * a.sobe; });
     const luz = Math.max(0, (n - 0.2) / 0.8);
     if (cfg.vidro) cfg.vidro.emissive.copy(LUZ_COR).multiplyScalar(0.8 * luz);

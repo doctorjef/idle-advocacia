@@ -44,10 +44,10 @@ const areasFilial = f => f === 0 && paisAgora() === 'br' ? 4 : areasMax(f);
 const STAR_MAX = 10;
 const STARS = [
   { k: 'honor', nome: 'Dr. Augusto Leal', cargo: 'Sócio de Honorários', c: 500, cor: 0x161616, d: n => `Tudo o que o escritório fatura vale ${n + 1}×.` },
-  { k: 'prazo', nome: 'Dra. Helena Prado', cargo: 'Mestra dos Prazos', c: 200, cor: 0x7d1d35, d: n => `Petições ${NF2.format(1 + 0.25 * n)}× mais rápidas.` },
+  { k: 'prazo', nome: 'Dra. Helena Prado', cargo: 'Mestra dos Prazos', c: 200, cor: 0x7d1d35, d: n => `Petições ${NF2.format(1 + 0.25 * n)}× mais rápidas, da mesa até a entrega: os advogados escrevem e andam mais rápido.` },
   { k: 'logi', nome: 'Dra. Bia Correia', cargo: 'Rainha da Logística', c: 300, cor: 0x2f5d9a, d: n => `Estagiários e correspondentes levam ${n + 1}× mais e andam ${10 * n}% mais rápido.` },
-  { k: 'jul', nome: 'Dr. Ítalo Moura', cargo: 'Julgamento Expresso', c: 250, cor: 0x30363f, d: n => `Julgamentos ${NF1.format(1 + 0.5 * n)}× mais rápidos.` },
-  { k: 'capt', nome: 'Dra. Sofia Lins', cargo: 'Captadora de Clientes', c: 400, cor: 0x4a2f6b, d: n => `Super clientes ${NF1.format(1 + 0.5 * n)}× mais frequentes, valendo até ×${10 + 2 * n}.` },
+  { k: 'jul', nome: 'Dr. Ítalo Moura', cargo: 'Julgamento Expresso', c: 250, cor: 0x30363f, d: n => `Julgamentos ${NF1.format(1 + 0.5 * n)}× mais rápidos, e ${n < 10 ? 10 * n + '% das sentenças saem expressas e pagam' : 'toda sentença sai expressa e paga'} 3×.` },
+  { k: 'capt', nome: 'Dra. Sofia Lins', cargo: 'Captadora de Clientes', c: 400, cor: 0x4a2f6b, d: n => `Super clientes ${NF1.format(1 + 0.5 * n)}× mais frequentes, valendo até ×${10 + 2 * n}. Cada um fecha um contrato e paga na hora ${15 + 10 * n} segundos do que o escritório fatura.` },
   { k: 'plant', nome: 'Dr. Renato Dias', cargo: 'Plantão 24 horas', c: 350, cor: 0x0f4a3a, d: n => `Com o jogo fechado: conta até ${Math.min(24, 2 * (n + 1))} h e rende ${NF1.format(1 + 0.2 * n)}×. No plantão (18h às 8h): +${3 * n}% de velocidade.` },
   { k: 'ouro', nome: 'Dra. Vera Brilhante', cargo: 'Caçadora de Diamantes', c: 600, cor: 0x2a8fb8, d: n => `1 diamante a cada ${Math.max(4, 20 - 2 * n)} sentenças.` },
   { k: 'poder', nome: 'Dr. Caio Ramos', cargo: 'Estrategista', c: 300, cor: 0x8a5a3a, d: n => `Poderes dos coordenadores duram ${NF1.format(1 + 0.2 * n)}× e recarregam ${6 * n}% mais rápido.` }
@@ -186,7 +186,7 @@ const RECEP_ITENS = [
 // com o prêmio em diamantes (pequena 50, média 100, grande 150 a 200). Quem pulou versões recebe
 // as notas e os prêmios das que faltaram, juntos. Para lançar uma versão: subir VERSAO_JOGO e
 // DATA_VERSAO e acrescentar a nota no FIM da lista (texto simples, sem emoji).
-const VERSAO_JOGO = '2.7', DATA_VERSAO = '22/12/2026';
+const VERSAO_JOGO = '2.8', DATA_VERSAO = '22/12/2026';
 const NOTAS = [
   { v: '0.6', data: '21/12/2026', premio: 150, titulo: 'Eventos, missões e conquistas', itens: [
     'Eventos de 5 minutos começam sozinhos: Semana da Conciliação, Mutirão do INSS, Plantão Judiciário e Dia do Cliente.',
@@ -374,3 +374,13 @@ NOTAS.push({ v: '2.7', data: '22/12/2026', premio: PREMIO_27, titulo: 'Estados U
   'Escolher mal só diminui o prêmio do caso: nunca tira dinheiro.',
   'Conheça a Naomi Brooks, cumpra 6 missões nos Estados Unidos e ganhe 9 conquistas novas.',
   'Os Estados Unidos abrem com o 3º andar do Porto pronto. O escritório de Portugal fica guardado, e você volta quando quiser.'] });
+// nota da versão 2.8 (js/pais-gb.js e js/pais-fr.js): 10 diamantes, como toda nota de versão
+const PREMIO_28 = 10;
+NOTAS.push({ v: '2.8', data: '22/12/2026', premio: PREMIO_28, titulo: 'Inglaterra e França', itens: [
+  'Londres: tudo em libra, valendo 1 trilhão de vezes o seu primeiro escritório. A cada 10 sentenças, uma vira precedente e paga 4×.',
+  'Paris: tudo em euro, valendo 1 quatrilhão de vezes. A cada 4 minutos a torre cintila e, por 40 segundos, tudo rende 3×.',
+  'A Inglaterra abre com o 3º andar de Miami. A França, com o 5º andar de Londres.',
+  'Conheça o Nigel e a Élodie: 12 missões, 8 conquistas e 6 casos especiais novos.',
+  'Três Super Gerentes melhoraram, sem custo para quem já tem. Helena: os advogados também andam mais rápido. Ítalo: parte das sentenças paga 3×. Sofia: cada super cliente paga uma entrada na hora.',
+  'Os botões não ficam mais um em cima do outro, e viajar muito não deixa mais o jogo pesado.'
+] });

@@ -381,7 +381,8 @@ const VISUAL = (() => {
   return {
     get ativo() { return ativo; }, get pronto() { return pronto; }, MOD,
     vestir, pose,
-    largar(p) { ESPERA.delete(p); },
+    // 2.8: solta também o esqueleto do boneco (cada um guarda uma textura na placa de vídeo) e as animações dele
+    largar(p) { ESPERA.delete(p); const M = p.M; if (!M) return; M.mix.stopAllAction(); M.mix.uncacheRoot(M.raiz); p.g.remove(M.raiz); M.malha.skeleton.dispose(); },
     congelar(p, on) { if (p.M) p.M.parado = on; },
     recolorir(p) { if (p.M) p.M.malha.geometry = geoCores(p.M.nome, p.o); },
     // carros e super cliente
