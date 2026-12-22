@@ -272,8 +272,8 @@ const FX = (() => {
 
   return {
     farol, moedas, confete, brilho, poeira, evento, porta, abajures,
-    upd(dt, andares) {
-      ceu(dt); nuvens(dt);
+    upd(dt, andares, dia = dt) { // dia: o céu e o relógio do expediente seguem a velocidade do jogo
+      ceu(dia); nuvens(dt);
       luzAndar(andares); POCA_AND.forEach((l, i) => { l[0].visible = l[1].visible = i < andares; });
       particulas(dt); pulsoDestaque(dt); auraEvento(dt);
     },

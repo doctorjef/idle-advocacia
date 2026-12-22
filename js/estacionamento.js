@@ -201,7 +201,20 @@ const ESTAC = (() => {
     B.cx(0.05, 0.12, 0.3, 0xb02020, -1.95, 0.64, 0.6); B.cx(0.05, 0.12, 0.3, 0xb02020, -1.95, 0.64, -0.6);
     return (GEO_C[cor] = B.geo());
   }
-  const GEO_PISCA = new THREE.BoxGeometry(0.12, 0.12, 0.3), MAT_PISCA = new THREE.MeshBasicMaterial({ color: 0xffa020 });
+  const GEO_PISCA = new THREE.BoxGeometry(0.07, 0.1, 0.2), MAT_PISCA = new THREE.MeshBasicMaterial({ color: 0xffa020 });
+  // onde vai cada seta: mede a lataria do modelo (sedã, SUV ou o carro feito em código) e encosta nela.
+  // Uma medida por modelo (as cores do mesmo modelo dividem as posições dos vértices).
+  const LUGAR_PISCA = new Map();
+  function lugarPisca(geo) {
+    const k = geo.attributes.position; if (LUGAR_PISCA.has(k)) return LUGAR_PISCA.get(k);
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), rc = new THREE.Raycaster(), Y = 0.55, l = [];
+    const bate = (s, z) => { rc.set(new THREE.Vector3(6 * s, Y, z), new THREE.Vector3(-s, 0, 0)); const h = rc.intersectObject(m)[0]; return h ? h.point.x : 1.9 * s; };
+    [1, -1].forEach(s => [1, -1].forEach(d => {
+      const a = bate(s, 0.52 * d), b = bate(s, 0.7 * d);
+      l.push({ x: (a + b) / 2, y: Y, z: 0.61 * d, r: Math.atan2(b - a, 0.18 * d) });
+    }));
+    m.material.dispose(); LUGAR_PISCA.set(k, l); return l;
+  }
   // barrinha de paciência e carinha brava (sprites: sempre de frente para a câmera)
   const MAT_BG = new THREE.SpriteMaterial({ color: 0x1c1f24, depthTest: false, transparent: true, opacity: 0.8 });
   const TX_BRAVO = tela(128, 128, (c, w, h) => {
@@ -223,7 +236,7 @@ const ESTAC = (() => {
   function rota(c, pts, vmax, fim) { c.pts = pts.slice(); c.vmax = vmax; c.fim = fim; }
   function pisca(c, on) {
     if (on && !c.pis) {
-      c.pis = []; [[2.0, 0.75], [2.0, -0.75], [-2.0, 0.75], [-2.0, -0.75]].forEach(([a, b]) => { const p = new THREE.Mesh(GEO_PISCA, MAT_PISCA); p.position.set(a, 0.66, b); c.g.add(p); c.pis.push(p); });
+      c.pis = []; lugarPisca(c.g.children[0].geometry).forEach(q => { const p = new THREE.Mesh(GEO_PISCA, MAT_PISCA); p.position.set(q.x, q.y, q.z); p.rotation.y = q.r; c.g.add(p); c.pis.push(p); });
       c.bg = new THREE.Sprite(MAT_BG); c.bg.scale.set(2.0, 0.26, 1); G.add(c.bg);
       c.bar = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x3fbf5f, depthTest: false })); c.bar.center.set(0, 0.5); c.bar.scale.set(1.9, 0.18, 1); G.add(c.bar);
     } else if (!on && c.pis) { c.pis.forEach(p => c.g.remove(p)); G.remove(c.bg); G.remove(c.bar); c.bar.material.dispose(); c.pis = c.bg = c.bar = null; }
@@ -247,14 +260,14 @@ const ESTAC = (() => {
   // ---------- chegada: decide vaga, fila ou passar direto ----------
   function chegar() {
     if (!J) return false;
-    // já não cabe ninguém (vagas livres + lugares na fila − carros a caminho)? conta a desistência na hora;
-    // só alguns carros passam pela avenida com a carinha brava (leve no celular)
+    // já não cabe ninguém (vagas livres + lugares na fila − carros a caminho)? só alguns carros vêm até a entrada (leve no celular):
+    // chegam sem carinha e lá decidir() vê se abriu lugar ou se o cliente fica bravo. Os outros contam na hora, sem carro.
     const vindo = CARROS.filter(c => c.st === 'chegando').length, passando = CARROS.filter(c => c.st === 'passando').length;
     const livres = VAGAS.filter(v => v.L < E().lotes && !v.carro).length;
     if (livres + FILA_MAX - FILA.length - vindo <= 0) {
       if (passando < 2 && CARROS.length < 40) {
         const c = novoCarro(); CARROS.push(c); c.g.position.set(c.x, 0, c.z); c.g.rotation.y = Math.PI;
-        c.st = 'passando'; desistiu(c, 'Estacionamento lotado!'); rota(c, [{ x: -92, z: AV_Z }], VEL_AV, () => tirar(c));
+        c.st = 'passando'; rota(c, [{ x: ENT_X + 2.6, z: AV_Z }], VEL_AV, () => decidir(c));
       } else desistiu(null, 'Estacionamento lotado!');
       return true;
     }

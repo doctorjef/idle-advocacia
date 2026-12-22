@@ -615,6 +615,8 @@ const COBERTURA = new THREE.Group(); COBERTURA.visible = false; cena.add(COBERTU
   B.malha(MAT_V, true, COBERTURA); const v = BV.malha(MT.vidro, false, COBERTURA); v.renderOrder = 2; BJ.malha(MT.janela, false, COBERTURA);
 }
 const ALVO_COB = alvo(0.1, 17.9, 0, AND, 0, 7, { k: 'stars' }); ALVO_COB.userData.cob = true;
+// 2.2: tocar no telhado (e um pouco acima dele) abre a janela do próximo andar, em qualquer zoom
+const TETO_ALT = 3.6, ALVO_TETO = alvo(-0.3, 18.3, 0, TETO_ALT, -0.3, 7.4, { k: 'abrir' });
 
 // ---------- o prédio cresce: coloca telhado, elevador e cobertura na altura certa ----------
 let TOPO = 1;
@@ -623,8 +625,10 @@ function ajustarPredio(andares, obra, cob) {
   const base = andares + (obra ? 1 : 0);
   COBERTURA.visible = !!cob; COBERTURA.position.y = yA(base);
   ALVO_COB.position.y = yA(base) + AND / 2;
+  // 2.2: sem cobertura, esta área não recebe toque (antes ela tapava o telhado e abria "Super Gerentes")
+  ALVO_COB.layers.mask = cob ? 1 : 0;
   const topo = base + (cob ? 1 : 0);
-  TELHADO.position.y = yA(topo); TOPO = topo;
+  TELHADO.position.y = yA(topo); TOPO = topo; ALVO_TETO.position.y = yA(topo) + TETO_ALT / 2;
   ELEV.scale.y = yA(andares) + 0.01; ELEV_TOPO.position.y = yA(andares);
 }
 

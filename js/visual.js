@@ -303,7 +303,7 @@ const VISUAL = (() => {
   // ---------- movimento (um laço próprio, leve) ----------
   let ult = performance.now(), conf = 0;
   function laco(agora) {
-    const dt = Math.min(0.1, (agora - ult) / 1000); ult = agora;
+    const dt = Math.min(0.1, (agora - ult) / 1000) * (window.VELO ? VELO.vez() : 1); ult = agora;
     if ((conf -= dt) <= 0) { conf = 1; conferirHeliponto(); }
     for (let k = VIAGENS.length - 1; k >= 0; k--) {
       const v = VIAGENS[k];

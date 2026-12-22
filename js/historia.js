@@ -240,7 +240,7 @@ const HIST = (() => {
         P.o('E fique atent{o} aos eventos da cidade, como a Semana da Conciliação: quem fica até o fim ganha diamantes.')
       ], m: [{ t: 'Atenda 1 super cliente', p: s => [Math.min(s.cont.scli, 1), 1], alvo: 'recep', um: 1 },
         { t: 'Fique até o fim de 1 evento (eles começam sozinhos)', p: s => [Math.min(s.cont.ev, 1), 1], um: 1 },
-        { t: 'Satisfação dos clientes em 80% ou mais', p: s => [Math.min(Math.round(s.est ? s.est.sat : 0), 80), 80], alvo: 'est', est: 1 }],
+        { t: 'Atenda 100 clientes do estacionamento', p: s => [Math.min(s.cont.cli || 0, 100), 100], alvo: 'est', est: 1 }],
       fim: [r('ferraz', 'Gostei do atendimento. Vou mandar mais trabalho.'), f('marta', 'Ele deixou um cartão dourado. Guardei na gaveta das coisas importantes.', 'rec')] },
     { t: 'Mais braços', ini: [f('bruno', '{voce}, sozinho eu não dou conta! O fórum precisa de reforço.', 'forum'), f('davi', 'A Expedição também… as pilhas estão maiores que eu.', 'exp')],
       m: [{ t: 'Expedição no nível 30', p: s => [s.prot.lvl, 30], alvo: 'prot' }, { t: 'Fórum no nível 30', p: s => [s.forum.lvl, 30], alvo: 'forum' }],

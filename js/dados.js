@@ -170,7 +170,7 @@ const RECEP_ITENS = [
 // com o prêmio em diamantes (pequena 50, média 100, grande 150 a 200). Quem pulou versões recebe
 // as notas e os prêmios das que faltaram, juntos. Para lançar uma versão: subir VERSAO_JOGO e
 // DATA_VERSAO e acrescentar a nota no FIM da lista (texto simples, sem emoji).
-const VERSAO_JOGO = '2.0', DATA_VERSAO = '22/12/2026';
+const VERSAO_JOGO = '2.2', DATA_VERSAO = '22/12/2026';
 const NOTAS = [
   { v: '0.6', data: '21/12/2026', premio: 150, titulo: 'Eventos, missões e conquistas', itens: [
     'Eventos de 5 minutos começam sozinhos: Semana da Conciliação, Mutirão do INSS, Plantão Judiciário e Dia do Cliente.',
@@ -292,3 +292,19 @@ NOTAS.push({ v: '2.0', data: '22/12/2026', premio: PREMIO_20, titulo: 'Acertos',
   'Promoções, níveis de 10 em 10, novidades da recepção e andares prontos dão diamantes só na primeira vez: nas filiais, só acima do seu recorde. Ninguém perde os diamantes que já tem.',
   'A câmera começa mais perto do escritório, e a abertura do jogo novo ficou mais curta (cerca de 9 toques até a primeira petição).',
   'Com o zoom afastado, cada andar ganhou uma plaquinha com o número e o nome (ex.: "2º · Trabalhista"), e o fórum também. De perto, volta a etiqueta completa.'] });
+// nota da versão 2.1 (botão de velocidade 1× / 2×): prêmio de 50 diamantes, decidido pelo Dr. Jeferson
+NOTAS.push({ v: '2.1', data: '22/12/2026', premio: 50, titulo: 'Velocidade 2×', itens: [
+  'Botão novo no canto direito, logo abaixo do topo: toque para o escritório andar em dobro.',
+  'O 2× dura 5 minutos e recarrega em 20 minutos, até com o jogo fechado.',
+  'Voltou para 1× antes do fim? O tempo que sobrou fica guardado.',
+  'Com uma cena ou janela aberta, o tempo do 2× não gasta. Obras, eventos e poderes continuam no tempo normal.',
+  'Corrigido: as setas dos carros na fila do estacionamento ficavam fora do carro.',
+  'Com o estacionamento lotado, o cliente chega normal e só fica bravo na entrada, quando vê que não há vaga.'] });
+// nota da versão 2.2 (tocar no prédio para abrir o andar novo): prêmio de 10 diamantes, decidido pelo Dr. Jeferson
+NOTAS.push({ v: '2.2', data: '22/12/2026', premio: 10, titulo: 'Abrir andar novo ficou fácil', itens: [
+  'Botão novo em cima do prédio: "Abrir 1º andar", "Abrir 2º andar"... com o preço ou com o que ainda falta. Ele aparece e funciona em qualquer distância da câmera.',
+  'Tocar no telhado também abre a janela de construir o próximo andar.',
+  'Quando já dá para começar a obra e o telhado está fora da tela, o botão fica no alto: um toque leva você até lá.',
+  'Corrigido: tocar no alto do prédio abria a janela dos Super Gerentes.',
+  'O botão "Prédio" agora mostra o prédio inteiro no celular, até o telhado.',
+  'História, capítulo "Cliente especial": a missão de 80% de satisfação, que era quase impossível, virou "Atenda 100 clientes do estacionamento". Os clientes que você já atendeu contam.'] });

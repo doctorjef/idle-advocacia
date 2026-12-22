@@ -503,6 +503,14 @@ body.em-cena #tip,body.em-cena #painel,body.em-cena #evb,body.em-cena .hist-imp{
 #ov.longe .lb.urg>*{scale:.8;transform-origin:0 0}
 #ov.longe .lb.urg>.pop{animation:none}
 /* 2.0 plaquinha dos andares: aparece quando as etiquetas somem (zoom afastado), não recebe toque */
+/* 2.2 botão "Abrir Nº andar" no telhado: aparece e recebe toque em qualquer zoom */
+#ov{isolation:isolate} /* o botão fica acima das outras etiquetas, mas atrás das janelas */
+#ov .lb.abre{opacity:1;z-index:1}
+#ov.sumiu .lb.abre{visibility:visible}
+#ov.longe .lb.abre>*{pointer-events:auto}
+#ov .lb.abre>.chip{border:1.5px solid #e9b53a;padding:6px 12px}
+#ov .lb.abre>.chip.pode{border-color:#fff6d8}
+body.em-cena #ov .lb.abre{visibility:hidden}
 #ov .lb.placa{opacity:calc(1 - var(--ea,1));z-index:0}
 #ov.sumiu .lb.placa{visibility:visible}
 #ov .lb.placa>*{transform:translate(0,-50%);pointer-events:none;font:600 11px/1.2 Rubik,Inter,sans-serif;color:#f6e7c8;background:rgba(28,24,30,.78);border:1px solid rgba(201,161,90,.75);border-radius:5px;padding:2px 7px;letter-spacing:.01em;box-shadow:0 1px 3px rgba(0,0,0,.35)}
@@ -524,6 +532,7 @@ body.em-cena #tip,body.em-cena #painel,body.em-cena #evb,body.em-cena .hist-imp{
    <button data-b="1" aria-pressed="true">×1</button><button data-b="10" aria-pressed="false">×10</button><button data-b="100" aria-pressed="false">×100</button><button data-b="max" aria-pressed="false">MÁX</button>
   </div>
   <div class="cams" role="group" aria-label="Câmera">
+   <button id="velB" aria-label="Velocidade do jogo" hidden></button>
    <button id="zM" aria-label="Aproximar" data-ic="mais"></button><button id="zm" aria-label="Afastar" data-ic="menos"></button><button id="cen" aria-label="Ver o prédio inteiro">Prédio</button><button id="cEst" aria-label="Ver o estacionamento">Vagas</button>
   </div>
  </header>
@@ -546,25 +555,26 @@ body.em-cena #tip,body.em-cena #painel,body.em-cena #evb,body.em-cena .hist-imp{
 <script>
 if (!window.THREE) document.getElementById('carregando').textContent = 'Não foi possível carregar o 3D. Verifique a internet e abra de novo.';
 </script>
-<script src="js/dados.js?v=30"></script>
-<script src="js/opcoes.js?v=30"></script>
-<script src="js/mundo.js?v=30"></script>
-<script src="js/pessoas.js?v=30"></script>
-<script src="js/GLTFLoader.js?v=30"></script>
-<script src="js/SkeletonUtils.js?v=30"></script>
-<script src="js/visual.js?v=30"></script>
-<script src="js/icones.js?v=30"></script>
-<script src="js/som.js?v=30"></script>
-<script src="js/efeitos.js?v=30"></script>
-<script src="js/estacionamento.js?v=30"></script>
-<script src="js/historia.js?v=30"></script>
-<script src="js/jogo.js?v=30"></script>
-<script src="js/expediente.js?v=30"></script>
+<script src="js/dados.js?v=33"></script>
+<script src="js/opcoes.js?v=33"></script>
+<script src="js/mundo.js?v=33"></script>
+<script src="js/pessoas.js?v=33"></script>
+<script src="js/GLTFLoader.js?v=33"></script>
+<script src="js/SkeletonUtils.js?v=33"></script>
+<script src="js/visual.js?v=33"></script>
+<script src="js/icones.js?v=33"></script>
+<script src="js/som.js?v=33"></script>
+<script src="js/efeitos.js?v=33"></script>
+<script src="js/estacionamento.js?v=33"></script>
+<script src="js/historia.js?v=33"></script>
+<script src="js/velocidade.js?v=33"></script>
+<script src="js/jogo.js?v=33"></script>
+<script src="js/expediente.js?v=33"></script>
 <script>
 document.querySelectorAll('[data-ic]').forEach(e => e.insertAdjacentHTML('afterbegin', ICO[e.dataset.ic]));
 { const h = document.getElementById('hud'), f = () => document.documentElement.style.setProperty('--hudh', h.offsetHeight + 'px'); new ResizeObserver(f).observe(h); f(); }
 </script>
-<script src="js/menu.js?v=30"></script>
-<script src="js/atualizacao.js?v=30"></script>
+<script src="js/menu.js?v=33"></script>
+<script src="js/atualizacao.js?v=33"></script>
 </body>
 </html>

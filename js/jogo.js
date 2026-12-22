@@ -24,6 +24,8 @@ const novo = () => ({
   ev: { k: null, rest: 0, prox: EV_PRIMEIRO, i: -1, ult: null },
   // nomes escolhidos pelo jogador e capítulos da história já contados
   nome: '', adv: '', trat: 'Dr.', hist: {},
+  // velocidade 2× (js/velocidade.js): ligada, segundos que sobram e hora em que a recarga termina
+  vel: VELO.novo(),
   // última versão cuja nota de atualização o jogador já viu (jogo novo: a atual, sem nota)
   notas: VERSAO_JOGO
 });
@@ -679,7 +681,7 @@ function rodarRec(dt) {
   if (CARD.hidden) cartao();
   // 2.0: todos os cartões da fila contam o tempo juntos; o coordenador decide cada um aos 30 s
   // (antes só o primeiro contava, 1 a cada 30 s, e a fila crescia sem fim)
-  if (!pausaRec()) DEC().forEach(x => { x.t += dt; });
+  if (!pausaRec()) DEC().forEach(x => { x.t += dt / VELOC; }); // tempo de verdade, para dar tempo de ler
   if (S.forum.mgr && d.t >= REC.espera) {
     decidir(PADRAO[d.k], true);
     while (DEC().length && DEC()[0].t >= REC.espera) { const x = DEC().shift(); decisaoDireta(x); }
@@ -1191,7 +1193,7 @@ function rodarEvento(dt) {
 // ---------- missões diárias ----------
 const hoje = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 const redondo = x => { if (x < 10) return Math.max(1, Math.round(x)); const p = Math.pow(10, Math.floor(Math.log10(x)) - 1); return Math.round(x / p) * p; };
-const ritmoJogo = () => Math.max(1, maleta() / 7200, ganhos.reduce((a, g) => a + g[1], 0) / 15);
+const ritmoJogo = () => Math.max(1, maleta() / 7200, ganhos.reduce((a, g) => a + g[1], 0) / 15 / VELOC);
 const valMis = k => k === 'sent' ? S.julgados : k === 'fat' ? (S.lifeTot || 0) : (S.cont[k] || 0);
 const temCoord = () => S.prot.mgr || S.forum.mgr || S.set.some((u, i) => i < S.n && u.mgr);
 const faltaCoord = () => (forumAberto() && !S.forum.mgr) || (expAberta() && !S.prot.mgr) || S.set.some((u, i) => i < S.n && !u.mgr);
@@ -1295,7 +1297,34 @@ function painelMissoes() {
 
 // ---------- etiquetas fixas ----------
 const CHIPS = SETORES.map((d, i) => { const e = etq('chip', '', 'button'); e.inn.onclick = () => tocarSala(i); return e; });
-const CHIP_OBRA = etq('chip lock', '', 'button'); CHIP_OBRA.inn.onclick = () => { if (S.obra) acelerar(); selecionar({ k: 'abrir' }); };
+// 2.2: botão "Abrir Nº andar", em cima do telhado. É a única etiqueta que não some com o zoom afastado (classe 'abre').
+const CHIP_OBRA = etq('chip lock', '', 'button'); CHIP_OBRA.classList.add('abre');
+CHIP_OBRA.inn.onclick = () => { if (S.obra) acelerar(); else if (abreAlto) irPara(9, yA(TOPO) + 0.5); selecionar({ k: 'abrir' }); };
+const MED = { bw: 0, bh: 0, hud: $('hud').offsetHeight, k: '' }; let abreAlto = false;
+new ResizeObserver(() => { MED.hud = $('hud').offsetHeight; }).observe($('hud'));
+// Fica sempre inteiro dentro da tela. Com o telhado fora da tela (câmera lá embaixo), só aparece,
+// preso no alto, quando já dá para começar a obra; aí o toque também leva a câmera até o telhado.
+function porAbrir(pronto) {
+  const tela = (x, y, z) => { V.set(x, y, z).project(cam); return [(V.x + 1) / 2 * W, (1 - V.y) / 2 * H]; };
+  const teto = yA(TOPO), [xe] = tela(0, teto, 7), [xd] = tela(18, teto, 7), yt = tela(9, teto, 7)[1], [x, y] = tela(9, teto + 1.6, 6);
+  const dir = W - 76, alto = yt < MED.hud + 8;
+  const vis = xd > 60 && xe < dir - 40 && yt < H + 20 && (!alto || pronto);
+  abreAlto = vis && alto;
+  if (vis !== CHIP_OBRA._v) { CHIP_OBRA.style.display = vis ? '' : 'none'; CHIP_OBRA._v = vis; }
+  if (!vis) return;
+  const k = CHIP_OBRA.inn._h + W + 'x' + H; if (k !== MED.k) { MED.k = k; MED.bw = CHIP_OBRA.inn.offsetWidth; MED.bh = CHIP_OBRA.inn.offsetHeight; }
+  let min = 8, max = dir, topo = MED.hud + 6;
+  // perto do alto da tela, desvia da pílula do evento (à esquerda) e da do impulso (no meio)
+  const im = document.querySelector('.hist-imp'), ev = $('evb');
+  if (im && !im.hidden) topo += im.offsetHeight + 4;
+  if (!ev.hidden && y - MED.bh < MED.hud + ev.offsetHeight + 12) min = ev.offsetWidth + 16;
+  // preso no alto, fica à direita da coluna das plaquinhas dos andares
+  if (alto && etqA < 1) min = Math.max(min, Math.max(8, tela(0.35, teto, 7.15)[0]) + (W >= 1000 && H >= 600 ? 200 : 170));
+  // de longe, não encosta na plaquinha do Fórum
+  if (etqA < 1) { const [fx, fy] = tela(28.3, 8.6, 4.6); if (Math.abs(fy - (y - MED.bh / 2)) < MED.bh && fx > x) max = Math.min(dir, fx - 36); }
+  const px = Math.max(min + MED.bw / 2, Math.min(max - MED.bw / 2, x)), py = Math.max(topo + MED.bh, y);
+  CHIP_OBRA.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`;
+}
 const CHIP_EXP = etq('chip', '', 'button'); CHIP_EXP.inn.onclick = () => selecionar({ k: 'prot' });
 const CHIP_FOR = etq('chip', '', 'button'); CHIP_FOR.inn.onclick = () => selecionar({ k: 'forum' });
 const CHIP_REC = etq('chip', '', 'button'); CHIP_REC.inn.onclick = () => selecionar({ k: 'recep' });
@@ -1348,9 +1377,12 @@ function etiquetas() {
   if (S.obra) por(CHIP_OBRA, 0, 0, 0, false); // obra em andamento: sem etiqueta (pedido de 21/12/2026); o tempo fica no balão de cima
   else if (S.n < 8) {
     const pode = podeObra(), din = pode && S.cash >= SETORES[S.n].u;
-    htm(CHIP_OBRA.inn, pode ? `<b>Próximo andar: ${SETORES[S.n].n}</b><span>Começar a obra por ${R(SETORES[S.n].u)}</span>` : `<b>🔒 ${ANDAR_NOME(S.n)}: ${SETORES[S.n].n}</b><span>${nAdv(S.set[S.n - 1].lvl) < 4 ? '4ª mesa em ' + SETORES[S.n - 1].n + ' (nível ' + NIVEL_4MESA + ')' : 'Expedição: recepção no nível ' + REC_EXP}</span>`);
-    CHIP_OBRA.inn.className = 'chip lock' + (din ? ' pode' : '');
-    por(CHIP_OBRA, 6.5, yA(TOPO) + 1.6, 6);
+    const nome = 'Abrir ' + ANDAR_NOME(S.n), preco = R(SETORES[S.n].u);
+    htm(CHIP_OBRA.inn, din ? `<b>${abreAlto ? '↑' : '+'} ${nome}</b><span>Começar a obra por ${preco}</span>`
+      : pode ? `<b>+ ${nome}</b><span>Custa ${preco} · faltam ${R(SETORES[S.n].u - S.cash)}</span>`
+      : `<b>🔒 ${nome}</b><span>Falta: ${nAdv(S.set[S.n - 1].lvl) < 4 ? '4ª mesa em ' + SETORES[S.n - 1].n + ' (nível ' + NIVEL_4MESA + ')' : 'Expedição (recepção no nível ' + REC_EXP + ')'}</span>`);
+    const cl = 'chip lock' + (din ? ' pode' : ''); if (CHIP_OBRA.inn.className !== cl) CHIP_OBRA.inn.className = cl;
+    porAbrir(din);
   } else por(CHIP_OBRA, 0, 0, 0, false);
   htm(CHIP_EXP.inn, expAberta() ? `<b>Expedição</b><span>Nível ${S.prot.lvl}${S.prot.mgr ? ' · automático' : ''}</span>` : `<b>🔒 Expedição</b><span>Recepção nível ${REC_EXP}</span>`);
   CHIP_EXP.inn.classList.toggle('lock', !expAberta()); por(CHIP_EXP, 2.25, 3.05, 6.9);
@@ -1407,7 +1439,8 @@ function enquadrar(tudo) {
   else if (tudo) { const larg = asp > 1.15 ? 35 : 26; CAM.d = (larg / 2) / (t * asp); CAM.tx = asp > 1.15 ? 15 : 10; }
   else { const larg = asp > 1.15 ? 25.5 : 21; CAM.d = (larg / 2) / (t * asp); CAM.tx = asp > 1.15 ? 14.5 : 10.5; }
   // botão "Prédio": cabe também a altura inteira (do térreo ao telhado)
-  if (tudo) CAM.d = Math.max(CAM.d, (yA(TOPO) + 7) / (2 * t));
+  // 2.2: conta a faixa do topo, para o telhado e o botão de abrir andar não ficarem atrás dela
+  if (tudo) CAM.d = Math.max(CAM.d, (yA(TOPO) + 9) / (1 - Math.min(0.4, MED.hud / H)) / (2 * t));
   CAM.d = Math.min(CAM.d, 120);
   const hv = CAM.d * t; CAM.ty = Math.max(2, hv - (tudo ? 4.2 : 5.8));
   irAlvo = null; limitar();
@@ -1470,6 +1503,7 @@ function acao(e) {
   if (id === 'mis') { abaMis = 'dia'; return selecionar({ k: 'missoes' }); }
   if (id === 'histB') return selecionar({ k: 'hist' });
   if (id === 'podT') return poderTodos();
+  if (id === 'velB') return VELO.tocar();
   if (window.ESTAC && ESTAC.acao(id)) { cacheP = ''; return; }
   if (/^h[RI]_/.test(id) && window.HIST && HIST.acao(id)) { cacheP = ''; return; }
   if (id === 'mA_dia' || id === 'mA_conq') { abaMis = id.slice(3); cacheP = ''; return painel(); }
@@ -1527,7 +1561,7 @@ document.addEventListener('click', e => { if (e.detail === 0 && e.target.closest
 function abrirFilial() {
   const g = repGanho(); if (S.n < 4 || g < 1) return;
   recorde();
-  const fica = { recorde: S.recorde, diam: S.diam, vip: S.vip, superG: S.superG, stars: S.stars, rep: S.rep + g, filial: S.filial + 1, lifeTot: S.lifeTot, julgados: S.julgados, buy: S.buy, tut: 9, cont: S.cont, conq: S.conq, mis: S.mis, ev: S.ev, nome: S.nome, adv: S.adv, trat: S.trat, hist: S.hist, hist2: S.hist2, notas: S.notas, expd: S.expd };
+  const fica = { recorde: S.recorde, diam: S.diam, vip: S.vip, superG: S.superG, stars: S.stars, rep: S.rep + g, filial: S.filial + 1, lifeTot: S.lifeTot, julgados: S.julgados, buy: S.buy, tut: 9, cont: S.cont, conq: S.conq, mis: S.mis, ev: S.ev, nome: S.nome, adv: S.adv, trat: S.trat, hist: S.hist, hist2: S.hist2, notas: S.notas, expd: S.expd, vel: S.vel };
   limparTudo(); S = Object.assign(novo(), fica); S.cash = 10 * multG();
   salvar(); syncAgentes(); selecionar(null); aplicarNomes(); enquadrar();
   FX.confete(9, 3, 70); FX.confete(14.5, 3, 40);
@@ -1629,6 +1663,7 @@ function carregar(d) {
     r.rec = Object.assign(novo().rec, s.rec || {}); r.rec.itens = Object.assign({}, (s.rec && s.rec.itens) || {});
     r.est = Object.assign(novo().est, s.est || {}); r.est.itens = Object.assign({}, (s.est && s.est.itens) || {});
     r.hist = Object.assign({}, s.hist || {});
+    r.vel = Object.assign(VELO.novo(), s.vel || {});
     // jogo salvo antes da 1.0 (sem o campo): ele já viu a 0.8
     r.notas = typeof s.notas === 'string' ? s.notas : '0.8';
     // 1.9: o presente das notas é só de quem já jogava (ao menos uma sentença, aqui ou no jogo da 0.7).
@@ -1682,6 +1717,8 @@ function hud() {
 
 const LADO = matchMedia('(max-height:500px) and (orientation:landscape)');
 // ---------- o relógio do jogo ----------
+// VELOC: 1 ou 2 (js/velocidade.js). logica(dt) recebe o tempo do jogo; dt / VELOC é o tempo de verdade.
+let VELOC = 1;
 let ANDANDO = 0, SOMBRA_LONGE = null, tSombra = 0, solAnt = '';
 let ultMeta = 0, antes = performance.now(), proxSuper = 45, proxCliente = 2, proxCarro = 1, ultPainel = 0, giroGuindaste = 0;
 function logica(dt) {
@@ -1730,13 +1767,13 @@ function logica(dt) {
   proxCarro -= dt;
   if (proxCarro <= 0 && CARROS.length < 5) { CARROS.push(new Carro()); proxCarro = 2.5 + Math.random() * 4; }
   for (let k = CARROS.length - 1; k >= 0; k--) if (!CARROS[k].upd(dt, gente)) { cena.remove(CARROS[k].g); CARROS.splice(k, 1); }
-  rodarEvento(dt);
+  rodarEvento(dt / VELOC);
   // conselho do mentor de tempos em tempos
-  if (S.tut >= 9) { proxConselho -= dt; if (proxConselho <= 0) { proxConselho = 300; if (Date.now() > avisoAte && Date.now() > falaAte) fala('Dica do Dr. Otávio: ' + CONSELHOS[conselhoI++ % CONSELHOS.length], 9000); } }
+  if (S.tut >= 9) { proxConselho -= dt / VELOC; if (proxConselho <= 0) { proxConselho = 300; if (Date.now() > avisoAte && Date.now() > falaAte) fala('Dica do Dr. Otávio: ' + CONSELHOS[conselhoI++ % CONSELHOS.length], 9000); } }
   // portas de vidro da entrada abrem quando alguém chega perto
   const perto = a => Math.abs(a.ag.x - PORTA_X) < 1.3 && Math.abs(a.ag.z - 7.1) < 1.6 && a.ag.y < 0.5;
   FX.porta(CLI.some(perto) || COR.some(perto) || ADV[0].some(perto), dt);
-  for (let k = POPS.length - 1; k >= 0; k--) { const o = POPS[k]; o.t += dt; o.y += dt * 0.7; o.el.style.opacity = Math.max(0, 1 - o.t / 1.6) * (o.el.classList.contains('urg') || etqA < 0 ? 1 : etqA); if (o.t > 1.6) { o.el.remove(); POPS.splice(k, 1); } }
+  for (let k = POPS.length - 1; k >= 0; k--) { const o = POPS[k]; o.t += dt / VELOC; o.y += dt / VELOC * 0.7; o.el.style.opacity = Math.max(0, 1 - o.t / 1.6) * (o.el.classList.contains('urg') || etqA < 0 ? 1 : etqA); if (o.t > 1.6) { o.el.remove(); POPS.splice(k, 1); } }
 }
 function quadro(agora) {
   let dt = (agora - antes) / 1000; antes = agora;
@@ -1744,7 +1781,8 @@ function quadro(agora) {
   // De 1 a 10 s (antes descartado): o jogo anda esse tempo de verdade, em passos de 0,05 s.
   if (dt > 10) { offline(dt); dt = 0; }
   vivo = Date.now();
-  let resto = Math.min(dt, 10);
+  VELOC = VELO.passo(dt, pausaRec());
+  let resto = Math.min(dt, 10) * VELOC;
   while (resto > 0) { const p = Math.min(resto, 0.05); logica(p); resto -= p; }
   const fd = Math.min(dt, 0.1);
   if (irAlvo) { CAM.tx += (irAlvo.x - CAM.tx) * Math.min(1, dt * 3); CAM.ty += (irAlvo.y - CAM.ty) * Math.min(1, dt * 3); limitar(); if (Math.hypot(irAlvo.x - CAM.tx, irAlvo.y - CAM.ty) < 0.05) irAlvo = null; }
@@ -1755,7 +1793,7 @@ function quadro(agora) {
   const longe = CAM.d > 40;
   if (longe !== SOMBRA_LONGE) { SOMBRA_LONGE = longe; render.shadowMap.autoUpdate = !longe; render.shadowMap.needsUpdate = true; }
   if (longe) { const k = sol.target.position.x + ',' + sol.target.position.y + ',' + sol.shadow.camera.right; tSombra -= fd; if (tSombra <= 0 || k !== solAnt) { solAnt = k; tSombra = 2; render.shadowMap.needsUpdate = true; } }
-  FX.upd(fd, S.n);
+  FX.upd(fd, S.n, fd * VELOC);
   render.render(cena, cam);
   etqZoom(); etiquetas(); hud();
   if (agora - ultPainel > 250) { ultPainel = agora; painel(); }
