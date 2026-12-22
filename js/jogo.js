@@ -1437,6 +1437,8 @@ function porAbrir(pronto) {
   if (alto && etqA < 1) min = Math.max(min, ...PLACAS.map(p => p._v ? p._x + p._w + 8 : 0));
   // de longe, não encosta na plaquinha do Fórum
   if (etqA < 1) { const [fx, fy] = tela(28.3, 8.6, 4.6); if (Math.abs(fy - (y - MED.bh / 2)) < MED.bh && fx > x) max = Math.min(dir, fx - 6); }
+  // 3.1: em pé, se não couber à direita da pílula do evento, vai para baixo dela (sem entrar nos botões da câmera)
+  if (W / H < 0.9 && min + MED.bw > max) { min = 8; if (!ev.hidden) topo = Math.max(topo, ev.offsetTop + ev.offsetHeight + 6); }
   let py = Math.max(topo + MED.bh, y);
   // 2.8: desvia também do botão do caso especial (na mesma altura, vai para a direita dele; se não couber, para baixo)
   const cb = document.getElementById('casoB');
@@ -1567,6 +1569,8 @@ function etiquetas() {
   // 2.3: de longe, a etiqueta do passo da história (piscando) fica embaixo do prédio, na calçada. Antes ficava na
   // frente do térreo, embolada com as plaquinhas dos andares (era a "Expedição · Nível 61" da tela do Dr. Jeferson)
   if (ETQ_K < 1) [[CHIP_EXP, 2.25], [CHIP_REC, 7.75], [CHIPS[0], 14.5], [CHIP_FOR, 28.3]].forEach(([c, x]) => { if (!c._u) return; por(c, x, 0, 7.2); c._px = (V.x + 1) / 2 * W;
+    // 3.1: em pé, a do lado do prédio não fica cortada na borda da tela
+    if (c._v && W / H < 0.9 && c._px > 0 && c._px < W) { const m = c.inn.offsetWidth / 2 + 6, nx = Math.max(m, Math.min(W - m, c._px)); if (nx !== c._px) { c._px = nx; mover(c, nx, (1 - V.y) / 2 * H); } }
     // 2.8: e sobe um pouco se a mensagem de baixo da tela for encostar nela
     const t = FIXAS.tip, y = (1 - V.y) / 2 * H, lw = c.inn.offsetWidth / 2 + 2, lh = c.inn.offsetHeight;
     if (t && c._v && c._px + lw > t[0] && c._px - lw < t[2] && y + lh + 4 > t[1] && y - lh < t[3]) mover(c, c._px, t[1] - lh - 5);
@@ -1585,11 +1589,15 @@ function posCam() {
   cam.lookAt(CAM.tx, CAM.ty, 3.5);
 }
 // a câmera não desce além da calçada (de longe, o térreo fica embaixo na tela)
-const limY = () => { const hv = CAM.d * Math.tan(cam.fov * Math.PI / 360); return [Math.max(1.4, Math.min(hv - 6.5, yA(TOPO) + 2.5)), Math.max(yA(TOPO) + 2.5, 1.4)]; };
+// 3.1: em pé sobra altura: o prédio fica um pouco mais alto na tela, para a barrinha e a mensagem não cobrirem o térreo
+const sobraPe = () => W / H < 0.9 ? Math.min(130, H * 0.16) * escala() : 0;
+// e, sobre as vagas (à esquerda), a câmera pode descer mais: elas ficam na metade de cima, acima do painel
+const vagasPe = tx => W / H < 0.9 ? 0.24 * H * escala() * Math.min(1, Math.max(0, (-6 - tx) / 14)) : 0;
+const limY = (tx = CAM.tx) => { const hv = CAM.d * Math.tan(cam.fov * Math.PI / 360); return [Math.max(1.4, Math.min(hv - 6.5 - sobraPe(), yA(TOPO) + 2.5)) - vagasPe(tx), Math.max(yA(TOPO) + 2.5, 1.4)]; };
 function limitar() { const [a, b] = limY(); CAM.tx = Math.max(window.ESTAC ? -48 : -8, Math.min(40, CAM.tx)); CAM.ty = Math.max(a, Math.min(b, CAM.ty)); CAM.d = Math.max(9, Math.min(120, CAM.d)); }
 let irAlvo = null;
-// no celular em pé o prédio já cabe na largura: só sobe e desce (o fórum ainda desliza para o lado)
-const irPara = (x, y) => { if (W / H < 0.9 && x < 19) x = 8.2; const [a, b] = limY(); irAlvo = { x, y: Math.max(a, Math.min(b, y)) }; };
+// no celular em pé o prédio já cabe na largura: só sobe e desce (o fórum e, desde a 3.1, as vagas deslizam para o lado)
+const irPara = (x, y) => { if (W / H < 0.9 && x > -6 && x < 19) x = 8.2; if (W / H < 0.9 && x < -6) y = -99; const [a, b] = limY(x); irAlvo = { x, y: Math.max(a, Math.min(b, y)) }; };
 const escala = () => 2 * CAM.d * Math.tan(cam.fov * Math.PI / 360) / H;
 function pan(dx, dy) { irAlvo = null; const k = escala(); CAM.tx -= dx * k; CAM.ty += dy * k; limitar(); }
 const zoom = f => { CAM.d *= f; limitar(); };
@@ -1603,9 +1611,9 @@ function enquadrar(tudo) {
   else { const larg = asp > 1.15 ? 25.5 : 21; CAM.d = (larg / 2) / (t * asp); CAM.tx = asp > 1.15 ? 14.5 : 10.5; }
   // botão "Prédio": cabe também a altura inteira (do térreo ao telhado)
   // 2.2: conta a faixa do topo, para o telhado e o botão de abrir andar não ficarem atrás dela
-  if (tudo) CAM.d = Math.max(CAM.d, (yA(TOPO) + 9) / (1 - Math.min(0.4, MED.hud / H)) / (2 * t));
+  if (tudo) CAM.d = Math.max(CAM.d, (yA(TOPO) + 9) / (1 - Math.min(0.4, MED.hud / H) - (asp < 0.9 ? Math.min(130, H * 0.16) / H : 0)) / (2 * t));
   CAM.d = Math.min(CAM.d, 120);
-  const hv = CAM.d * t; CAM.ty = Math.max(2, hv - (tudo ? 4.2 : 5.8));
+  const hv = CAM.d * t; CAM.ty = Math.max(2, hv - (tudo ? 4.2 : 5.8) - sobraPe());
   irAlvo = null; limitar();
 }
 const PTR = new Map(); let arr = null, pinca = null;
@@ -1895,8 +1903,11 @@ function carregar(d) {
 
 // ---------- tela ----------
 function tamanho() {
+  const w0 = W, pe0 = W / H < 0.9;
   W = Math.max(1, cv.clientWidth); H = Math.max(1, cv.clientHeight);
   render.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix();
+  // 3.1: virou a tela (a largura mudou junto; o teclado só muda a altura): enquadra o prédio de novo
+  if (w0 > 1 && w0 !== W && pe0 !== (W / H < 0.9)) enquadrar();
 }
 function hud() {
   txt($('cash'), R(S.cash)); txt($('diam'), fmtD(S.diam)); txt($('cidade'), cidade(S.filial) + (VIAGEM.fora() ? ', ' + PAIS().nome : '') + (S.adv ? ' · ' + nomeAdv() : ''));
@@ -1918,7 +1929,7 @@ function hud() {
   tp.hidden = !t || (W < 640 && !pn.hidden && !pn.classList.contains('compacto')); tp._fn = fn; tp.classList.toggle('acao', !!fn);
   // celular deitado: o painel grande fica do lado (a dica fica embaixo, à esquerda)
   const lado = !pn.hidden && !pn.classList.contains('compacto') && LADO.matches; tp.classList.toggle('lado', lado);
-  const bb = (pn.hidden || lado ? (LADO.matches ? 10 : 58) : pn.offsetHeight + 10) + 'px'; if (tp._b !== bb) { tp._b = bb; tp.style.setProperty('--tipb', bb); }
+  const bb = (pn.hidden || lado ? (LADO.matches || W <= 640 ? 10 : 58) : pn.offsetHeight + 10) + 'px'; if (tp._b !== bb) { tp._b = bb; tp.style.setProperty('--tipb', bb); }
   lugarDica(tp, lado || !pn.hidden);
   // 2.9: a mensagem abriu, fechou ou mudou de tamanho: o valor das pilhas sai de baixo dela na mesma hora
   const kt = (tp.hidden ? '' : t) + '|' + bb + lado; if (kt !== FIXAS.k) { FIXAS.k = kt; FIXAS.n = 0; if (etqA > 0) { medirFixas(); FIXAS.n = 0; [...PL, PL_EXP].forEach(e => livrar(e, true)); } }
@@ -1951,7 +1962,7 @@ function lugarDica(tp, painelAberto) {
   if (larga !== dicaLarg) { dicaLarg = larga; const b = larga === 'baixa', d = larga[0] === 'D'; tp.classList.toggle('estreita', !!larga && !b && !d); tp.classList.toggle('baixa', b); tp.classList.toggle('direita', d); tp.style.maxWidth = b ? '' : d ? larga.slice(1) + 'px' : larga; }
 }
 
-const LADO = matchMedia('(max-height:500px) and (orientation:landscape)');
+const LADO = matchMedia('(max-height:500px) and (min-width:501px) and (orientation:landscape)');
 // ---------- o relógio do jogo ----------
 // VELOC: 1 ou 2 (js/velocidade.js). logica(dt) recebe o tempo do jogo; dt / VELOC é o tempo de verdade.
 let VELOC = 1;

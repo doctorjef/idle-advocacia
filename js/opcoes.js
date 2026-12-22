@@ -1,6 +1,7 @@
 // Idle Advocacia 1.0 — opções do jogador (volumes e qualidade), guardadas à parte do jogo salvo.
 // Carrega ANTES do mundo 3D: a qualidade decide como o desenho é criado (antisserrilhado, resolução, sombras).
-// Chave: idleAdvocacia.opcoes = { q: 'baixa'|'media'|'ultra', qAuto: true|false, vm, ve, vc } (volumes de 0 a 1)
+// Chave: idleAdvocacia.opcoes = { q: 'baixa'|'media'|'ultra', qAuto: true|false, vm, ve, vc (volumes de 0 a 1),
+//   tela: 'deitada'|'empe'|'' (3.1, posição da tela; vazio = ainda não perguntou) }
 const QUALIDADES = {
   baixa: { nome: 'Baixa', resol: 1, aa: false, sombra: 0, nuvens: false, part: 0.4,
     txt: 'Para aparelhos simples: sem sombras, sem nuvens, resolução menor, menos partículas e sem antisserrilhado (bordas um pouco serrilhadas).' },
@@ -33,7 +34,7 @@ const OPC = (() => {
   }
   const det = detectar();
   const q = (o.qAuto === false && QUALIDADES[o.q]) ? o.q : det.q;
-  const st = { q, qAuto: !(o.qAuto === false && QUALIDADES[o.q]), vm: vol(o.vm, 0.8), ve: vol(o.ve, 1), vc: vol(o.vc, 1), eco: !!o.eco, sug: !!o.sug };
+  const st = { q, qAuto: !(o.qAuto === false && QUALIDADES[o.q]), vm: vol(o.vm, 0.8), ve: vol(o.ve, 1), vc: vol(o.vc, 1), eco: !!o.eco, sug: !!o.sug, tela: o.tela === 'empe' || o.tela === 'deitada' ? o.tela : '' };
   const gravar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(st)); } catch (e) { } };
   return {
     get q() { return st.q; }, get qAuto() { return st.qAuto; }, det,
@@ -41,6 +42,8 @@ const OPC = (() => {
     // 2.9: economia de bateria (30 quadros por segundo) e a sugestão para aparelho lento, que só aparece uma vez
     get eco() { return st.eco; }, definirEco(v) { st.eco = !!v; gravar(); },
     get sugerido() { return st.sug; }, sugerir() { st.sug = true; gravar(); },
+    // 3.1: posição da tela escolhida pelo jogador (js/posicao.js)
+    get tela() { return st.tela; }, definirTela(t) { st.tela = t === 'empe' ? 'empe' : 'deitada'; gravar(); },
     vol: k => st[k],
     definirVol(k, v) { st[k] = Math.max(0, Math.min(1, v)); gravar(); },
     // trocar a qualidade vale ao reabrir o jogo (o desenho 3D é criado com ela)

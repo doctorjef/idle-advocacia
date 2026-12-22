@@ -3,8 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="screen-orientation" content="landscape">
-<script>if (matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0) document.documentElement.classList.add('toque');</script>
 <title>Idle Advocacia</title>
 <meta name="claude:search" content="Jogo idle tycoon em 3D de escritório de advocacia: você acabou de passar na OAB, escolhe o nome do escritório e começa só com a recepção e a sua sala. No começo você mesmo leva a petição ao fórum, a pé; a recepção libera correspondente, recepcionista, Expedição e estagiário. Cada advogado novo ganha uma mesa e o prédio, visto em corte como casa de bonecas, ganha um andar por área do direito. Um advogado veterano aposentado, o Dr. Otávio, conta a história. Os clientes chegam de carro e estacionam ao lado: o estacionamento tem lotes e melhorias. Dia e noite, música leve e sons feitos no próprio jogo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -336,13 +334,22 @@ ul.req li.ok{color:var(--ink);box-shadow:inset 0 0 0 2px #3f8f5a66}
 .mnotas summary{cursor:pointer;font-weight:700}.mnotas summary small{color:var(--mut);font-weight:500}
 .mnotas ul,ul.notas{margin:6px 0 0;padding-left:20px;display:grid;gap:3px}
 ul.notas{font-size:14px;margin-bottom:6px}
-/* aviso de girar: só em aparelho de toque, em pé */
+/* aviso de girar (js/posicao.js): só em aparelho de toque, na posição contrária da escolhida */
 #gire{position:fixed;inset:0;z-index:40;display:none;place-items:center;align-content:center;gap:18px;padding:30px;text-align:center;color:#fff;background:radial-gradient(ellipse at 50% 40%,#922a46,#3a0c18)}
 #gire b{font:800 24px/1.2 Rubik,sans-serif}
 #gire span{font-size:15px;opacity:.9;max-width:300px}
 #gire svg{width:96px;height:96px;animation:gira 2.4s ease-in-out infinite}
 @keyframes gira{0%,25%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
-@media (orientation:portrait){html.toque #gire{display:grid}}
+#gire.ver{display:grid}
+#gire[data-p=empe] svg{animation-name:giraPe}
+@keyframes giraPe{0%,25%{transform:rotate(-90deg)}55%,85%{transform:rotate(0)}100%{transform:rotate(-90deg)}}
+#gire button{min-height:46px;padding:6px 20px;font-weight:700;color:#3a2a00;background:linear-gradient(#f9d470,#e9b53a 55%,#d49a18);box-shadow:inset 0 1px 0 #fff8,0 2px 0 #a8730c}
+@media (max-height:500px){#gire{gap:10px;padding:14px}#gire svg{width:72px;height:72px}#gire b{font-size:20px}}
+/* 3.1: pergunta e opção da posição da tela */
+.mpos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mpo{justify-items:center;text-align:center;gap:6px;padding:12px 8px}
+.mpo svg{width:100%;max-width:110px;height:auto}
+.mvol .mpos{gap:8px}.mvol .mpo{display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 10px;background:var(--wall)}.mvol .mpo svg{width:48px;flex:none}.mvol .mpo b{font-size:14.5px}
 /* menu no celular deitado (tela baixa) */
 @media (max-height:500px){
  #menu{padding:8px}
@@ -355,7 +362,7 @@ ul.notas{font-size:14px;margin-bottom:6px}
 @media (max-width:560px) and (orientation:portrait){.mcard{grid-template-columns:1fr}.mlogo{padding:16px}.mlogo .ic{width:48px;height:48px}}
 /* jogo no celular deitado e no tablet: topo numa linha só e painel do lado, sem cobrir o prédio */
 #menuB .ic{width:20px;height:20px}
-@media (max-height:500px) and (orientation:landscape){
+@media (max-height:500px) and (min-width:501px) and (orientation:landscape){
  #hud{flex-wrap:nowrap;gap:6px;padding:4px 8px}
  #hud h1{font-size:14px;flex:1 1 auto;min-width:90px}#hud h1 small{font-size:10px;margin-top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .somb{width:32px;min-width:32px;min-height:32px}.somb .ic,#menuB .ic{width:17px;height:17px}
@@ -447,7 +454,7 @@ body.em-cena #tip,body.em-cena #painel,body.em-cena #evb,body.em-cena .hist-imp{
 @keyframes histFade{from{opacity:0}}
 @keyframes histPisca{50%{opacity:.35}}
 @keyframes histMarca{from{background:#e9b53a00;transform:scale(.96)}}
-@media (max-height:500px) and (orientation:landscape){
+@media (max-height:500px) and (min-width:501px) and (orientation:landscape){
  .hist-caixa{grid-template-columns:62px minmax(0,1fr);gap:10px;padding:8px 12px 6px;bottom:max(8px,env(safe-area-inset-bottom));width:min(760px,calc(100% - 20px));border-radius:14px}
  .hist-ret svg{width:62px;height:62px;box-shadow:0 3px 10px #0004,0 0 0 2px #e9b53a}
  .hist-cab b{font-size:15px}.hist-cab small{font-size:11px}
@@ -480,7 +487,7 @@ body.em-cena #tip,body.em-cena #painel,body.em-cena #evb,body.em-cena .hist-imp{
 #rcs .rcs-b .hire{box-shadow:inset 0 0 0 2px var(--line)}
 #rcs .rcs-a{font-size:11.5px;color:var(--mut)}
 @keyframes rcsIn{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}
-@media (max-height:500px) and (orientation:landscape){
+@media (max-height:500px) and (min-width:501px) and (orientation:landscape){
  #rcs{top:calc(var(--hudh,44px) + 40px);left:6px;width:min(310px,46%);padding:8px 9px;gap:5px;border-radius:12px}
  #rcs .rcs-t b{font-size:14.5px}#rcs .rcs-t span{font-size:11px}#rcs p{font-size:12px;line-height:1.3}
  #rcs .rcs-b{grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:4px}#rcs .rcs-b button{min-height:36px;padding:3px 4px}#rcs .rcs-b b{font-size:11.5px}#rcs .rcs-b small{font-size:10px}#rcs .rcs-a{font-size:10.5px}
@@ -551,7 +558,7 @@ body.em-cena #ov .lb.abre{visibility:hidden}
 #tip.estreita::before,#tip.estreita.acao::after,#tip.estreita .av{display:none}
 #tip.estreita.acao #tipT::after{content:" Ir ›";color:var(--gold2);font-weight:800;white-space:nowrap}
 /* a dica acompanha a câmera: de longe, menor e só do tamanho do texto */
-@media (max-height:500px) and (orientation:landscape){
+@media (max-height:500px) and (min-width:501px) and (orientation:landscape){
  #tip,#tip.lado{width:fit-content;max-width:min(400px,46%);bottom:max(var(--tipb,10px),env(safe-area-inset-bottom));font-size:calc(12.5px*(.45 + .55*var(--k,1)));padding:5px 8px;gap:7px;line-height:1.25}
  #tip .av{width:calc(28px*(.3 + .7*var(--k,1)));height:calc(28px*(.3 + .7*var(--k,1)))}
  #tip.acao::after{font-size:12px;padding:3px 9px}
@@ -574,7 +581,47 @@ body.em-cena #ov .lb.abre{visibility:hidden}
 .vbr{display:grid;grid-template-columns:30px 1fr;gap:0 9px;align-items:center;background:var(--wall2);border-radius:10px;padding:6px 9px;opacity:.8}.vbr .bd{grid-row:span 2}.vbr b{font-size:13.5px}.vbr span{font-size:11.5px;color:var(--mut)}
 #tip .av svg{display:block;width:100%;height:100%;border-radius:50%}
 .regrap{background:linear-gradient(#ffe08a,#f0b323)}.regrap b{font-variant-numeric:tabular-nums}.regrap.desce{margin-top:32px}
-@media (max-height:500px) and (orientation:landscape){.mundi{max-height:none}.vcs{grid-template-columns:1fr;gap:7px}.vca{padding:8px 10px;gap:4px}.vca p{font-size:12px}.vct h3{font-size:15px}.vct span{font-size:11.5px}.vbs{grid-template-columns:1fr}.regrap.desce{margin-top:26px}}
+@media (max-height:500px) and (min-width:501px) and (orientation:landscape){.mundi{max-height:none}.vcs{grid-template-columns:1fr;gap:7px}.vca{padding:8px 10px;gap:4px}.vca p{font-size:12px}.vct h3{font-size:15px}.vct span{font-size:11.5px}.vbs{grid-template-columns:1fr}.regrap.desce{margin-top:26px}}
+/* ---------- 3.1: celular em pé: topo em duas linhas, botões só com ícone (como no deitado) e a mensagem na beirada de baixo ---------- */
+@media (max-width:500px),(max-width:640px) and (orientation:portrait){
+ #hud{flex-wrap:wrap;gap:6px;padding:6px 8px}
+ #hud h1{flex:1 1 0;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 6px;align-items:center}
+ html #hud h1 .rl-lin{display:contents}#hud h1 #nomeEsc{grid-column:1/-1}
+ #hud #relo{height:18px;padding:0 6px 0 4px;font-size:10.5px}#hud #relo svg{width:12px;height:12px}#hud #relo .rl-t{display:none}
+ #hud h1 #cidade{grid-column:2;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .money{flex:none;max-width:48%}#cash{font-size:20px;white-space:nowrap}#rate{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .lojas{gap:5px}#hud .lojas button{flex:1 1 0;min-width:0;min-height:36px;padding:2px;font-size:0}#hud .lojas button .ic{width:18px;height:18px;margin:0}
+ #hud .lojas #loja{flex:1.7 1 0;font-size:13px}#loja .lj{display:none}#hud .lojas #loja .ic{margin-right:4px}
+ .foot{display:none}
+ #hud #relo{position:relative}#hud #relo::after{content:"";position:absolute;inset:-9px -6px}
+ .mb .up{flex:1 0 auto}.mb .power{flex:0 1 auto;min-width:0}.mb .power small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ /* avisos do alto em fila, um embaixo do outro, à esquerda dos botões da câmera: evento, impulsos, caso e decisões */
+ #app{--pa:0px;--pb:0px}
+ #app:has(#evb:not([hidden])){--pa:34px}
+ #app:has(.hist-imp:not([hidden])){--pb:34px}
+ #app:has(.regrap.desce:not([hidden])){--pb:66px}
+ #app .hist-imp{left:6px;transform:none;font-size:11px;padding:3px 10px;top:calc(var(--hudh,84px) + 6px + var(--pa))}
+ #app #casoB{left:6px;top:calc(var(--hudh,84px) + 8px + var(--pa) + var(--pb));max-width:min(270px,calc(100% - 68px))}
+ #app #rcs{left:6px;top:calc(var(--hudh,84px) + 8px + var(--pa) + var(--pb));width:min(330px,calc(100% - 68px))}
+ #rcs{padding:8px 9px;gap:5px;border-radius:12px}#app #rcs.rec{width:auto;padding:0}
+ #rcs .rcs-t b{font-size:14.5px}#rcs .rcs-t span{font-size:11px}#rcs p{font-size:12px;line-height:1.3}
+ #rcs .rcs-b{grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:4px}#rcs .rcs-b button{min-height:40px;padding:3px 4px}#rcs .rcs-b b{font-size:11.5px}#rcs .rcs-b small{font-size:10px}#rcs .rcs-a{font-size:10.5px}
+ .hist-pular{right:62px;top:calc(var(--hudh,84px) + 6px);min-height:36px;font-size:13px;padding:3px 14px}
+}
+/* 3.1: tablet em pé: topo em duas linhas, câmera à direita (como no tablet deitado) e avisos do alto em fila */
+@media (min-width:641px) and (max-width:1180px) and (orientation:portrait){
+ #hud .buy{display:none}.pbuy{display:flex}
+ .cams{position:fixed;right:8px;top:calc(var(--hudh,64px) + 8px);flex-direction:column;background:#152230b3}
+ #app{--pa:0px;--pb:0px}
+ #app:has(#evb:not([hidden])){--pa:40px}
+ #app:has(.hist-imp:not([hidden])){--pb:36px}
+ #app:has(.regrap.desce:not([hidden])){--pb:68px}
+ #app .hist-imp{left:10px;transform:none;top:calc(var(--hudh,120px) + 8px + var(--pa))}
+ #app #casoB,#app #rcs{top:calc(var(--hudh,120px) + 10px + var(--pa) + var(--pb))}
+ .hist-pular{right:86px}
+}
+/* em pé com o teclado aberto: a caixa da história rola em vez de sair da tela */
+@media (max-width:500px) and (max-height:500px){.hist-caixa{bottom:6px;max-height:calc(100% - 12px);overflow:auto}}
 </style>
 </head>
 <body>
@@ -608,45 +655,46 @@ body.em-cena #ov .lb.abre{visibility:hidden}
   </div>
  </div>
 </div>
-<div id="gire" role="alert"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="18" y="6" width="28" height="52" rx="5" fill="#fffdf8" stroke="#e9b53a" stroke-width="3"/><rect x="22" y="12" width="20" height="38" rx="2" fill="#a9d7ee"/><circle cx="32" cy="54" r="1.8" fill="#7d1d35"/></svg><b>Gire o aparelho para jogar deitado</b><span>O Idle Advocacia é jogado com a tela deitada. Se a tela não girar, confira se a rotação automática está ligada.</span></div>
+<div id="gire" role="alert"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="18" y="6" width="28" height="52" rx="5" fill="#fffdf8" stroke="#e9b53a" stroke-width="3"/><rect x="22" y="12" width="20" height="38" rx="2" fill="#a9d7ee"/><circle cx="32" cy="54" r="1.8" fill="#7d1d35"/></svg><b>Gire o aparelho</b><span>Se a tela não girar, confira se a rotação automática está ligada.</span><button type="button">Trocar</button></div>
 <dialog id="dlg"><h2 id="dT"></h2><div id="dB"></div><div class="btns" id="dBtns"></div></dialog>
 
 <script src="js/three.min.js"></script>
 <script>
 if (!window.THREE) document.getElementById('carregando').textContent = 'Não foi possível carregar o 3D. Verifique a internet e abra de novo.';
 </script>
-<script src="js/dados.js?v=54"></script>
-<script src="js/paises.js?v=54"></script>
-<script src="js/opcoes.js?v=54"></script>
-<script src="js/mundo.js?v=54"></script>
-<script src="js/cenario.js?v=54"></script>
-<script src="js/pessoas.js?v=54"></script>
-<script src="js/GLTFLoader.js?v=54"></script>
-<script src="js/SkeletonUtils.js?v=54"></script>
-<script src="js/visual.js?v=54"></script>
-<script src="js/leve.js?v=54"></script>
-<script src="js/icones.js?v=54"></script>
-<script src="js/som.js?v=54"></script>
-<script src="js/efeitos.js?v=54"></script>
-<script src="js/estacionamento.js?v=54"></script>
-<script src="js/historia.js?v=54"></script>
-<script src="js/velocidade.js?v=54"></script>
-<script src="js/pais-pt.js?v=54"></script>
-<script src="js/pais-us.js?v=54"></script>
-<script src="js/pais-gb.js?v=54"></script>
-<script src="js/pais-fr.js?v=54"></script>
-<script src="js/pais-jp.js?v=54"></script>
-<script src="js/pais-ae.js?v=54"></script>
-<script src="js/casos.js?v=54"></script>
-<script src="js/historia2.js?v=54"></script>
-<script src="js/global.js?v=54"></script>
-<script src="js/jogo.js?v=54"></script>
-<script src="js/expediente.js?v=54"></script>
+<script src="js/dados.js?v=55"></script>
+<script src="js/paises.js?v=55"></script>
+<script src="js/opcoes.js?v=55"></script>
+<script src="js/posicao.js?v=55"></script>
+<script src="js/mundo.js?v=55"></script>
+<script src="js/cenario.js?v=55"></script>
+<script src="js/pessoas.js?v=55"></script>
+<script src="js/GLTFLoader.js?v=55"></script>
+<script src="js/SkeletonUtils.js?v=55"></script>
+<script src="js/visual.js?v=55"></script>
+<script src="js/leve.js?v=55"></script>
+<script src="js/icones.js?v=55"></script>
+<script src="js/som.js?v=55"></script>
+<script src="js/efeitos.js?v=55"></script>
+<script src="js/estacionamento.js?v=55"></script>
+<script src="js/historia.js?v=55"></script>
+<script src="js/velocidade.js?v=55"></script>
+<script src="js/pais-pt.js?v=55"></script>
+<script src="js/pais-us.js?v=55"></script>
+<script src="js/pais-gb.js?v=55"></script>
+<script src="js/pais-fr.js?v=55"></script>
+<script src="js/pais-jp.js?v=55"></script>
+<script src="js/pais-ae.js?v=55"></script>
+<script src="js/casos.js?v=55"></script>
+<script src="js/historia2.js?v=55"></script>
+<script src="js/global.js?v=55"></script>
+<script src="js/jogo.js?v=55"></script>
+<script src="js/expediente.js?v=55"></script>
 <script>
 document.querySelectorAll('[data-ic]').forEach(e => e.insertAdjacentHTML('afterbegin', ICO[e.dataset.ic]));
 { const h = document.getElementById('hud'), f = () => document.documentElement.style.setProperty('--hudh', h.offsetHeight + 'px'); new ResizeObserver(f).observe(h); f(); }
 </script>
-<script src="js/menu.js?v=54"></script>
-<script src="js/atualizacao.js?v=54"></script>
+<script src="js/menu.js?v=55"></script>
+<script src="js/atualizacao.js?v=55"></script>
 </body>
 </html>

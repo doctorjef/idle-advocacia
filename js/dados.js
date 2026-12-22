@@ -191,7 +191,7 @@ const RECEP_ITENS = [
 // com o prêmio em diamantes (pequena 50, média 100, grande 150 a 200). Quem pulou versões recebe
 // as notas e os prêmios das que faltaram, juntos. Para lançar uma versão: subir VERSAO_JOGO e
 // DATA_VERSAO e acrescentar a nota no FIM da lista (texto simples, sem emoji).
-const VERSAO_JOGO = '3.0', DATA_VERSAO = '22/12/2026';
+const VERSAO_JOGO = '3.1', DATA_VERSAO = '22/12/2026';
 const NOTAS = [
   { v: '0.6', data: '21/12/2026', premio: 150, titulo: 'Eventos, missões e conquistas', itens: [
     'Eventos de 5 minutos começam sozinhos: Semana da Conciliação, Mutirão do INSS, Plantão Judiciário e Dia do Cliente.',
@@ -410,4 +410,11 @@ NOTAS.push({ v: '3.0', data: '22/12/2026', premio: PREMIO_30, titulo: 'O escrit�
   'História, parte 2: a mala do Dr. Otávio e a Carta dos Sete, em 18 capítulos pelos países.',
   'As obras mais longas agora levam no máximo 12 horas.',
   'Uma tela nova, "Ver os marcos", mostra todos os prédios que você já construiu.'
+] });
+
+// nota da versão 3.1 (js/posicao.js): 50 diamantes, decisão do Dr. Jeferson só para esta versão (o costume é 10)
+const PREMIO_31 = 50;
+NOTAS.push({ v: '3.1', data: '22/12/2026', premio: PREMIO_31, titulo: 'Deitada ou em pé: você escolhe', itens: [
+  'Agora dá para jogar com a tela deitada ou em pé. O jogo pergunta uma vez, e você troca quando quiser no menu, em Opções.',
+  'No aplicativo Android, para jogar em pé, instale o aplicativo 3.1 uma vez, por cima do atual, sem desinstalar.'
 ] });

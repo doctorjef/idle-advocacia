@@ -1,10 +1,9 @@
 // Idle Advocacia 1.0 — menu iniciar: Jogar, Opções (três volumes), Qualidade e Sobre.
 // Aparece ao abrir o jogo (o escritório já aparece ao fundo) e volta pelo botão de menu do topo.
-// Também cuida da tela deitada: no navegador, tenta tela cheia + travar deitado ao tocar em Jogar.
+// 3.1: antes do primeiro Jogar, pergunta se a tela fica deitada ou em pé (js/posicao.js); a escolha também fica em Opções.
 const MENU = (() => {
   const $ = id => document.getElementById(id);
   const raiz = $('menu'), corpo = $('mCorpo');
-  const NO_APP = location.host === 'appassets.androidplatform.net' || location.protocol === 'file:';
   let tela = 'inicio', jogando = false, aberto = true, ultimoFoco = null;
   const ICO_MENU = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>';
   const pct = v => Math.round(v * 100) + '%';
@@ -28,6 +27,7 @@ const MENU = (() => {
   function opcoes() {
     const lig = SOM.ligado();
     return `<h2>Opções</h2>
+      ${POSICAO.TOQUE ? `<div class="mvol"><span class="mvt"><b>Posição da tela</b></span>${POSICAO.botoes()}${POSICAO.preso() ? `<small>${POSICAO.AVISO}</small>` : ''}</div>` : ''}
       ${barra('vm', 'Música', 'A música leve de fundo.')}
       ${barra('ve', 'Efeitos e ações', 'Teclado, moedas no cofre, martelo do juiz, fanfarras e diamantes.')}
       ${barra('vc', 'Cliques e botões', 'O "tic" ao tocar nos botões.')}
@@ -61,7 +61,18 @@ const MENU = (() => {
       <div class="mnotas">${notas}</div>
       <button class="mvoltar" data-m="inicio">Voltar</button>`;
   }
-  const TELAS = { inicio, opcoes, qual, sobre };
+  // 3.1: a pergunta da posição da tela (uma vez) e o aviso de quem tem o aplicativo antigo
+  function telaPos() {
+    return `<h2>Como você quer jogar?</h2>
+      <p class="mnt">Escolha a posição da tela. Dá para trocar quando quiser, no menu, em Opções.</p>
+      ${POSICAO.botoes()}`;
+  }
+  function telaApp() {
+    return `<h2>Falta um passo</h2>
+      <p class="mnt">${POSICAO.AVISO}</p>
+      <button class="mjogar" data-m="jogar">Jogar deitado por enquanto</button>`;
+  }
+  const TELAS = { inicio, opcoes, qual, sobre, tela: telaPos, app: telaApp };
   function mostrar(t) {
     tela = t; corpo.innerHTML = TELAS[t]();
     corpo.scrollTop = 0;
@@ -78,15 +89,10 @@ const MENU = (() => {
     aberto = false; raiz.hidden = true;
     if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus({ preventScroll: true });
   }
-  // no navegador do celular: tela cheia e deitado (o Android deixa; o iPhone não, aí fica o aviso de girar)
-  function deitar() {
-    if (NO_APP || !OPC.det.toque) return;
-    const el = document.documentElement, trava = () => { try { const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(() => { }); } catch (e) { } };
-    if (document.fullscreenElement || !document.fullscreenEnabled || !el.requestFullscreen) return trava();
-    try { el.requestFullscreen({ navigationUI: 'hide' }).then(trava, trava); } catch (e) { trava(); }
-  }
-  function jogar() {
-    deitar(); fechar();
+  function jogar(travada) {
+    if (!jogando && POSICAO.falta()) return mostrar('tela'); // 3.1: uma vez só, antes de notas, história e tutorial
+    if (!travada) POSICAO.travar();
+    fechar();
     if (!jogando) { jogando = true; JOGO.jogar(); }
   }
 
@@ -109,6 +115,12 @@ const MENU = (() => {
     if (b.dataset.m !== 'som') SOM.clique();
     const m = b.dataset.m;
     if (b.dataset.q) return trocarQual(b.dataset.q);
+    if (b.dataset.tela) { // 3.1
+      const pergunta = tela === 'tela', y = corpo.scrollTop;
+      POSICAO.escolher(b.dataset.tela);
+      if (!pergunta) { mostrar('opcoes'); corpo.scrollTop = y; return; }
+      return POSICAO.preso() ? mostrar('app') : jogar(true);
+    }
     if (m === 'jogar') return jogar();
     if (m === 'som') { SOM.alternar(); if (window.JOGO) JOGO.somBotao(); return mostrar('opcoes'); }
     if (m === 'eco') { OPC.definirEco(!OPC.eco); const y = corpo.scrollTop; mostrar('opcoes'); corpo.scrollTop = y; return; }
