@@ -385,7 +385,7 @@ const VISUAL = (() => {
     congelar(p, on) { if (p.M) p.M.parado = on; },
     recolorir(p) { if (p.M) p.M.malha.geometry = geoCores(p.M.nome, p.o); },
     // carros e super cliente
-    geoCarro: geoCarroTrafego, vipChega, limparVip, HELI,
+    geoCarro: geoCarroTrafego, geoVeic, vipChega, limparVip, HELI,
     // os carros da avenida freiam se há um carrão parado logo à frente
     obstaculo(x, z) { return PARADO_VIP.some(P => Math.abs(x - P.x) < 2.5 && Math.abs(z - P.z) < 1.2); },
   };

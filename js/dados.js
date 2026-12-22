@@ -186,7 +186,7 @@ const RECEP_ITENS = [
 // com o prêmio em diamantes (pequena 50, média 100, grande 150 a 200). Quem pulou versões recebe
 // as notas e os prêmios das que faltaram, juntos. Para lançar uma versão: subir VERSAO_JOGO e
 // DATA_VERSAO e acrescentar a nota no FIM da lista (texto simples, sem emoji).
-const VERSAO_JOGO = '2.6', DATA_VERSAO = '22/12/2026';
+const VERSAO_JOGO = '2.7', DATA_VERSAO = '22/12/2026';
 const NOTAS = [
   { v: '0.6', data: '21/12/2026', premio: 150, titulo: 'Eventos, missões e conquistas', itens: [
     'Eventos de 5 minutos começam sozinhos: Semana da Conciliação, Mutirão do INSS, Plantão Judiciário e Dia do Cliente.',
@@ -364,3 +364,13 @@ NOTAS.push({ v: '2.6', data: '22/12/2026', premio: PREMIO_26, titulo: 'Passaport
   'Conheça a Dra. Leonor Vasques, cumpra 6 missões em Portugal e ganhe 5 conquistas novas.',
   'Portugal abre com a 3ª filial no Brasil. O escritório do Brasil fica guardado, parado no tempo, e você volta quando quiser.',
   'Estados Unidos, Inglaterra, França, Japão e Emirados chegam nas próximas versões.'] });
+// nota da versão 2.7 (js/pais-us.js e js/casos.js): 10 diamantes, como toda nota de versão
+const PREMIO_27 = 10;
+NOTAS.push({ v: '2.7', data: '22/12/2026', premio: PREMIO_27, titulo: 'Estados Unidos e casos especiais', itens: [
+  'O escritório chega a Nova York e a Miami, com tribunal, carros e gente de lá.',
+  'Lá tudo é em dólar e vale 1 bilhão de vezes mais que no seu primeiro escritório. Os preços também.',
+  'O júri: parte das sentenças é votada por 12 pessoas. Cada voto a seu favor aumenta os honorários, até 3×.',
+  'Casos especiais em todos os países: escolha a prova, a pergunta e a frase final. Aparecem mais durante as obras.',
+  'Escolher mal só diminui o prêmio do caso: nunca tira dinheiro.',
+  'Conheça a Naomi Brooks, cumpra 6 missões nos Estados Unidos e ganhe 9 conquistas novas.',
+  'Os Estados Unidos abrem com o 3º andar do Porto pronto. O escritório de Portugal fica guardado, e você volta quando quiser.'] });

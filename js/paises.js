@@ -12,7 +12,7 @@
 //                                              vezes a obra demora e quantas áreas (andares + térreo) cabem
 //        caixa ............................... dinheiro para começar numa cidade nova (sem ele: 10; vezes o bônus)
 //        cidades, mapas ...................... nomes e cenários (CENARIO.registrar, no arquivo do país)
-//        precisa ............................. o que libera: { pais, filial, cheio, texto }
+//        precisa ............................. o que libera: { pais, filial, cheio ou andar, texto }
 //        regra ............................... a regra própria: { nome, frase, na, cada, dura, mult, veiculo }
 //        recursos ............................ nomes dos tribunais (só brincadeira leve)
 //        forum { placa, desenho }, mastro .... a fachada do fórum e a bandeira
@@ -29,7 +29,7 @@ const ORDEM_PAISES = ['br', 'pt', 'us', 'gb', 'fr', 'jp', 'ae'];
 const PAISES = {
   br: { nome: 'Brasil', em: 'no Brasil', de: 'no Brasil', lon: -50, lat: -14, moeda: 'R$', ganho: 1, cidades: CIDADES,
     bandeira: '<rect width="30" height="20" fill="#1f8a3a"/><path d="M15 2.5L27 10 15 17.5 3 10z" fill="#f2c230"/><circle cx="15" cy="10" r="4.2" fill="#24407a"/>' },
-  us: { nome: 'Estados Unidos', breve: 1, lon: -80, lat: 39, ganho: 1e9, precisa: { pais: 'pt', filial: 1, cheio: 1, texto: 'Complete o prédio do Porto' },
+  us: { nome: 'Estados Unidos', breve: 1, lon: -80, lat: 39, ganho: 1e9, precisa: { pais: 'pt', filial: 1, andar: 3, texto: 'Construa o 3º andar no Porto' },
     bandeira: '<rect width="30" height="20" fill="#f4f4f4"/><path d="M0 1.4h30M0 4.6h30M0 7.8h30M0 11h30M0 14.2h30M0 17.4h30" stroke="#b8313a" stroke-width="1.6"/><rect width="13" height="10" fill="#2c3f73"/>' },
   gb: { nome: 'Inglaterra', breve: 1, lon: -1, lat: 53, ganho: 1e12, precisa: { texto: 'Depois dos Estados Unidos' },
     bandeira: '<rect width="30" height="20" fill="#f6f6f6"/><path d="M15 0v20M0 10h30" stroke="#c4303a" stroke-width="4"/>' },
@@ -57,7 +57,7 @@ const VIAGEM = (() => {
   let J = null;
   const S = () => J.S();
   // ---------- jogo salvo: a parte que é de cada país ----------
-  const LOCAIS = ['cash', 'life', 'n', 'set', 'prot', 'forum', 'exp', 'taps', 'obra', 'jul', 'superCli', 'tut', 'rep', 'filial', 'auto', 'rec', 'est', 'trib', 'dec', 'fil1'];
+  const LOCAIS = ['cash', 'life', 'n', 'set', 'prot', 'forum', 'exp', 'taps', 'obra', 'jul', 'superCli', 'tut', 'rep', 'filial', 'auto', 'rec', 'est', 'trib', 'dec', 'fil1', 'caso'];
   const pass = () => { const s = S(); if (!s.pass) s.pass = { vis: {}, mis: {}, ok: {} }; return s.pass; };
   const fora = () => paisAgora() !== 'br';
   // o escritório de um país: o de agora ou o que ficou guardado (null: nunca esteve lá)
@@ -87,7 +87,7 @@ const VIAGEM = (() => {
     if (p.breve) return 'Em breve';
     const q = p.precisa, m = mundo(q.pais);
     if (!m) return q.texto;
-    const ok = (m.filial || 0) > q.filial || ((m.filial || 0) === q.filial && (!q.cheio || m.n >= daCidade(PAISES[q.pais].areas || RITMO.areas, q.filial)));
+    const ok = (m.filial || 0) > q.filial || ((m.filial || 0) === q.filial && (!q.cheio || m.n >= daCidade(PAISES[q.pais].areas || RITMO.areas, q.filial)) && m.n > (q.andar || 0)); // 2.7: andar
     return ok ? '' : q.texto;
   }
   const liberado = k => !falta(k);
@@ -105,7 +105,7 @@ const VIAGEM = (() => {
   function fimRegra() { V.vale = 0; const c = S().cont, k = 'regra_' + paisAgora(); c[k] = (c[k] || 0) + 1; }
   function tick(dt, real) {
     const r = PAIS().regra, c = r && r.veiculo;
-    if (!r) return;
+    if (!r || !r.cada) return; // 2.7: o júri não é de tempos em tempos
     if (V.vale > 0) { V.vale -= real; if (V.vale <= 0) { fimRegra(); if (c) V.st = 'sai'; } }
     else if (!V.st) {
       V.t -= real;
@@ -186,7 +186,7 @@ const VIAGEM = (() => {
     const a = PAISES[paisAgora()], at = paisAgora();
     const arcos = ORDEM_PAISES.slice(1).map((k, i) => { const p = PAISES[ORDEM_PAISES[i]], q = PAISES[k], x1 = px(p.lon), y1 = py(p.lat), x2 = px(q.lon), y2 = py(q.lat); return `<path class="rt${mundo(k) ? ' foi' : ''}" d="M${x1.toFixed(1)} ${y1.toFixed(1)}Q${((x1 + x2) / 2).toFixed(1)} ${(Math.min(y1, y2) - 16).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}"/>`; }).join('');
     const pinos = ORDEM_PAISES.map(k => { const p = PAISES[k], x = px(p.lon), y = py(p.lat); return `<circle class="pn ${k === at ? 'aqui' : p.breve ? 'breve' : liberado(k) || MODO_TESTE ? 'pode' : 'fecha'}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${k === at ? 6 : p.breve ? 3.4 : 5}"/>`; }).join('');
-    const rot = ['br', 'pt'].map(k => { const p = PAISES[k], e = k === 'pt'; return `<text x="${(px(p.lon) + (e ? -9 : 10)).toFixed(1)}" y="${(py(p.lat) + 4).toFixed(1)}" text-anchor="${e ? 'end' : 'start'}">${p.nome}</text>`; }).join('');
+    const rot = ['br', 'pt', 'us'].map(k => { const p = PAISES[k], e = k !== 'br'; return `<text x="${(px(p.lon) + (e ? -9 : 10)).toFixed(1)}" y="${(py(p.lat) + 4).toFixed(1)}" text-anchor="${e ? 'end' : 'start'}">${p.nome}</text>`; }).join('');
     return `<div><svg class="mundi" viewBox="0 0 368 156" role="img" aria-label="Mapa-múndi. Você está ${a.de}.">${terra}${arcos}${pinos}${rot}</svg></div>`;
   }
   const abas = q => `<div class="abas" role="tablist"><button id="vA_cid" role="tab" aria-selected="${q === 'cid'}">Cidades ${PAIS().de}</button><button id="vA_pass" role="tab" aria-selected="${q === 'pass'}">Passaporte</button></div>`;

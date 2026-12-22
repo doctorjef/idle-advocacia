@@ -323,7 +323,7 @@ class Cliente {
     this.vip = vip;
     const look = VIAGEM.look() || { camisa: sorte(ROUPAS), calca: sorte(CALCAS) }; // 2.6: as roupas do país
     this.p = vip ? new Pessoa({ camisa: 0x1c1f24, calca: 0x1c1f24, pele: sorte(PELES), cabelo: sorte(CABELOS), gravata: 0xc9a227, carga: 'maleta' })
-      : new Pessoa({ ...look, pele: sorte(PELES), cabelo: sorte(CABELOS) });
+      : new Pessoa({ pele: sorte(PELES), cabelo: sorte(CABELOS), ...look });
     if (vip) { this.p.carga.visible = true; this.lb = etq('pw sg'); this.lb.classList.add('urg'); this.lb.inn.textContent = 'Super cliente'; }
     this.ag = de ? new Agente(this.p, de.x, de.z, de.vel, 0) : new Agente(this.p, x0, zc, vip ? 2.0 : 1.4 + Math.random() * 0.4, 0);
     this.fim = false;
@@ -600,7 +600,7 @@ let explica = 0;
 const vezesFilial = (rep, fil) => bonusRep(rep) * rendaCid(fil) * (1 + st('honor'));
 function explicarFilial() {
   if (!explica || pausaRec()) return;
-  if (VIAGEM.fora()) fala('Primeira sentença: ' + R(explica) + '! Em ' + nomeCidade(S.filial) + ', cada petição vale ' + fmt(vezesFilial(S.rep, S.filial)) + '× o que valia no seu primeiro escritório. Os preços também subiram.', 12000);
+  if (VIAGEM.fora()) fala('Primeira sentença: ' + R(explica) + '! Em ' + nomeCidade(S.filial) + ', cada petição vale ' + fmt(vezesFilial(S.rep, S.filial)) + (vezesFilial(S.rep, S.filial) >= 1e6 ? ' de vezes' : '×') + ' o que valia no seu primeiro escritório. Os preços também subiram.', 12000);
   else fala('Dr. Otávio: ' + R(explica) + ' da primeira sentença daqui! Não veio da cidade antiga: com as suas ' + fmtD(S.rep) + ' estrelas de reputação, cada petição desta filial vale ' + fmt(vezesFilial(S.rep, S.filial)) + '×.', 14000);
   explica = 0;
 }
@@ -608,7 +608,10 @@ function sentenca(v) {
   // depois do tutorial, às vezes (REC.ch para cada caso) a sentença pede uma decisão do jogador
   const x = S.tut >= 9 ? Math.random() : 1;
   if (x < 3 * REC.ch) return novaDecisao(x < REC.ch ? 'imp' : x < 2 * REC.ch ? 'ape' : 'pag', v);
-  creditar(v, 'Sentença procedente!');
+  // 2.7: nos Estados Unidos, uma parte das sentenças vai a júri (js/pais-us.js); nunca paga menos que a comum
+  const jr = S.tut >= 9 && PAIS().juri ? PAIS().juri() : null;
+  if (jr) { S.cont.regra_us = (S.cont.regra_us || 0) + 1; creditar(v * jr.x, 'Júri: ' + jr.votos + ' de 12 votos! ×' + NF1.format(jr.x), 'pop tap', 'sentença do júri (' + jr.votos + ' de 12 votos)'); }
+  else creditar(v, 'Sentença procedente!');
   // 2.3: a primeira sentença de cada filial explica por que já vem alta
   if (S.fil1) { delete S.fil1; explica = v; }
   if (S.tut <= 2 && S.tut >= 0 && S.tut < 3) { S.tut = 3; if (!window.HIST) fala('Sua primeira sentença! Os honorários caíram no cofre da recepção. Agora toque na sua sala e em “Melhorar”: a petição sai mais rápido e vale mais.', 9000); }
@@ -1289,10 +1292,11 @@ const MIS = {
   fat: { t: n => 'Fature ' + R(n * PAIS().ganho), a: [300, 900, 2400], x: ritmoJogo, ok: () => S.forum.mgr && (!expAberta() || S.prot.mgr) },
   sala: { t: () => 'Comece a obra de um andar novo', s: 'Conta quando a obra começa.', a: [1, 1, 1], ok: () => podeObra() && precoAndar(S.n) <= maleta() },
   ev: { t: () => 'Aproveite um evento até o fim', s: 'Fique no jogo até o relógio do evento acabar.', a: [1, 1, 1] },
+  caso: MIS_CASO, // 2.7: casos especiais (js/casos.js)
   // 1.7: conta em S.cont.plant (js/expediente.js), quando o relógio passa das 8h depois de um plantão com o jogo aberto
   plant: { t: () => 'Atravesse um plantão', s: 'Fique no jogo das 18h às 8h do relógio do topo (cerca de 5 minutos).', a: [1, 1, 1] }
 };
-const TIERS = [['pet', 'niv', 'sent', 'coord', 'poder'], ['pet', 'niv', 'sent', 'scli', 'fat', 'ev', 'poder', 'plant'], ['pet', 'sent', 'fat', 'sala', 'scli', 'niv']];
+const TIERS = [['pet', 'niv', 'sent', 'coord', 'poder'], ['pet', 'niv', 'sent', 'scli', 'fat', 'ev', 'poder', 'plant', 'caso'], ['pet', 'sent', 'fat', 'sala', 'scli', 'niv', 'caso']];
 function novasMissoes() {
   const usados = [];
   const lista = TIERS.map((ops, t) => {
@@ -1353,7 +1357,7 @@ function caixaEvento() {
 }
 function painelMissoes() {
   const nc = CONQ.filter(c => S.conq[c.k]).length;
-  let h = `<div class="ph"><div><h2>🏆 Missões e conquistas</h2></div><button class="x" id="pX">Fechar</button></div>${caixaEvento()}
+  let h = `<div class="ph"><div><h2>🏆 Missões e conquistas</h2></div><button class="x" id="pX">Fechar</button></div>${caixaEvento()}${CASOS.caixa()}
     <div class="abas" role="tablist"><button id="mA_dia" role="tab" aria-selected="${abaMis === 'dia'}">Missões de hoje</button><button id="mA_conq" role="tab" aria-selected="${abaMis === 'conq'}">Conquistas · ${nc}/${CONQ.length}</button></div>`;
   if (abaMis === 'dia') {
     const fim = new Date(); fim.setHours(24, 0, 0, 0);
@@ -1610,6 +1614,7 @@ function acao(e) {
   if (id === 'mB') return receberBonus();
   if (id.startsWith('cR_')) return receberConq(id.slice(3));
   if (id === 'cTodas') { CONQ.forEach(c => { if (S.conq[c.k] === 1) receberConq(c.k); }); return; }
+  if (CASOS.acao(id)) { cacheP = ''; return; }
   if (id === 'evT') { if (S.ev.k) terminarEvento(false); comecarEvento(); S.ev.prox = EV_PAUSA; return; }
   if (id === 'pMais') { grande = true; cacheP = ''; return painel(); }
   if (id === 'pMenos') { grande = false; cacheP = ''; return painel(); }
@@ -1683,6 +1688,7 @@ function viajar(para) {
   recorde();
   const v = VIAGEM.mudar(retrato(), para, novo);
   limparTudo(); S = carregar(v.s); explica = 0;
+  CARROS.forEach(c => cena.remove(c.g)); CARROS.length = 0; proxCarro = 0.5; // 2.7: a rua começa com os carros de lá
   if (v.novo) S.cash = caixaIni() * multG();
   if (S.ev.k === 'inss') S.ev.i = Math.min(S.ev.i, S.n - 1);
   const P = VIAGEM.pass(); if (para !== 'br' && !P.vis[para]) P.vis[para] = Date.now();
@@ -1954,7 +1960,7 @@ function quadro(agora) {
   render.render(cena, cam);
   etqZoom(); etiquetas(); hud(); VIAGEM.pilula();
   if (agora - ultPainel > 250) { ultPainel = agora; painel(); }
-  if (agora - ultMeta > 1000) { ultMeta = agora; checarMetas(true); if (window.HIST) HIST.tick(); if (S.volta) mostrarVolta(); explicarFilial(); }
+  if (agora - ultMeta > 1000) { ultMeta = agora; checarMetas(true); if (window.HIST) HIST.tick(); CASOS.tick(); if (S.volta) mostrarVolta(); explicarFilial(); }
   requestAnimationFrame(quadro);
 }
 

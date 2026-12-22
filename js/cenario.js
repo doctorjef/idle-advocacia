@@ -762,7 +762,7 @@ const CENARIO = (() => {
   }
   // 2.6: os mapas dos outros países ficam em js/pais-XX.js. registrar('lisboa', T => ({ ceu, neblina, f() { ... } })),
   // onde T são as ferramentas de desenho daqui (T.b são os blocos do mapa que está sendo montado)
-  const FERR = { get b() { return b; }, terreno, faixa, ruaFundo, avenida, agua, espuma, arv, coqueiro, araucaria, mata, calcadas, corMorro, morro, serra, predio, telhado, casa, igreja, casco, veleiro, telaVela, guardaSol, poste, postes, anda, lados, fileira, lago, noAlto, luzes, claro, sr, um, qtd, VERDES };
+  const FERR = { get b() { return b; }, get G() { return G; }, guardar, POUCO, sorte, orla, guardaSois, terreno, faixa, ruaFundo, avenida, agua, espuma, arv, coqueiro, araucaria, mata, calcadas, corMorro, morro, serra, predio, telhado, casa, igreja, casco, veleiro, telaVela, guardaSol, poste, postes, anda, lados, fileira, lago, noAlto, luzes, claro, sr, um, qtd, VERDES };
   const registrar = (nome, f) => { MAPAS[nome] = f(FERR); };
   function trocar(f) {
     const nome = mapaDe(f);
