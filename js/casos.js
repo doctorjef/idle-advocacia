@@ -147,6 +147,8 @@ const CASOS_LISTA = [
     fim: [['Provar é o trabalho dele, e almoço é o descanso do trabalho', 2, 'O patrão perdeu a fome.'], ['Ele adora queijo', 1, 'Adora. E também adora almoçar.'], ['Que troque por sobremesa', 0, 'Ninguém entendeu, mas todos ficaram com vontade.']] }
 ];
 
+// 2.9: casos e nomes de clientes que vêm no arquivo do país (PAISES.xx.casos = { nomes: { galo: '...' }, lista: [...] })
+Object.keys(PAISES).forEach(p => { const c = PAISES[p].casos; if (!c) return; CASOS_LISTA.forEach(q => { if (c.nomes[q.k]) q.n[p] = c.nomes[q.k]; }); CASOS_LISTA.push(...c.lista); });
 const CASOS = (() => {
   const $ = id => document.getElementById(id), J = () => window.JOGO, S = () => J().S();
   const pais = () => paisAgora();                       // js/paises.js

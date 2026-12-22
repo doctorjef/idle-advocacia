@@ -105,7 +105,20 @@ const VISUAL = (() => {
     ['position', 'normal', 'skinIndex', 'skinWeight'].forEach(a => g.setAttribute(a, M.geo.attributes[a]));
     g.setIndex(M.geo.index); g.setAttribute('color', new THREE.BufferAttribute(cor, 3));
     g.boundingSphere = M.geo.boundingSphere;
-    return (CORES[chave] = g);
+    g.userData.chave = chave; return (CORES[chave] = g);
+  }
+
+  // 2.9: roupas que ninguém mais usa saem da memória (ficam as 24 últimas, para quem chegar vestido igual)
+  const SEM_USO = [];
+  function usar(g) { const u = g.userData; u.uso = (u.uso || 0) + 1; if (u.uso === 1) { const k = SEM_USO.indexOf(g); if (k >= 0) SEM_USO.splice(k, 1); } }
+  function largarCor(g) {
+    const u = g.userData; u.uso = (u.uso || 1) - 1; if (u.uso > 0) return;
+    SEM_USO.push(g);
+    if (SEM_USO.length > 24) {
+      const v = SEM_USO.shift(); delete CORES[v.userData.chave];
+      // o formato do corpo é o mesmo para todos: só as cores são apagadas
+      ['position', 'normal', 'skinIndex', 'skinWeight'].forEach(a => v.deleteAttribute(a)); v.setIndex(null); v.dispose();
+    }
   }
 
   // qual modelo combina com a pessoa (o jogo só passa cores e se usa terno)
@@ -139,7 +152,7 @@ const VISUAL = (() => {
     const mix = new THREE.AnimationMixer(raiz), acoes = {};
     M.clips.forEach(c => { acoes[c.name] = mix.clipAction(c); });
     p.M = { nome, raiz, malha, mix, acoes, atual: null, mao: acharOsso(raiz, /^Palm.?R$/i) || acharOsso(raiz, /Hand.?R/i), bracos: [acharOsso(raiz, /^UpperArm.?L$/i), acharOsso(raiz, /^UpperArm.?R$/i), acharOsso(raiz, /^LowerArm.?L$/i), acharOsso(raiz, /^LowerArm.?R$/i)], parado: false };
-    p.M.fase = Math.random() * 10;
+    p.M.fase = Math.random() * 10; usar(malha.geometry); if (window.LEVE) LEVE.vestiu(p); // 2.9
     tocar(p, 'parado', 0); mix.update(0.0001);
   }
 
@@ -364,11 +377,11 @@ const VISUAL = (() => {
   function carregar() {
     if (temLoader) {
       const ldV = new THREE.GLTFLoader();
-      [['carro-sedan', 4.4], ['carro-suv', 4.6], ['helicoptero', 7.5]].forEach(([n, comp]) => ldV.load('modelos/' + n + '.glb?v=1', gl => { try { VEIC[n] = juntarVeic(n, gl, comp); } catch (e) { console.warn(e); } }, undefined, () => {}));
+      [['carro-sedan', 4.4], ['carro-suv', 4.6], ['helicoptero', 7.5]].forEach(([n, comp]) => ldV.load('modelos/' + n + '.glb?v=53', gl => { try { VEIC[n] = juntarVeic(n, gl, comp); } catch (e) { console.warn(e); } }, undefined, () => {}));
     }
     if (!ativo) return;
     const ld = new THREE.GLTFLoader();
-    Promise.all(ARQ.map(n => new Promise(ok => ld.load('modelos/' + n + '.glb?v=1', gl => ok([n, gl]), undefined, () => ok([n, null])))))
+    Promise.all(ARQ.map(n => new Promise(ok => ld.load('modelos/' + n + '.glb?v=53', gl => ok([n, gl]), undefined, () => ok([n, null])))))
       .then(lista => {
         lista.forEach(([n, gl]) => { if (gl) { const m = juntar(n, gl); if (m) MOD[n] = m; } });
         pronto = Object.keys(MOD).length > 0;
@@ -381,10 +394,10 @@ const VISUAL = (() => {
   return {
     get ativo() { return ativo; }, get pronto() { return pronto; }, MOD,
     vestir, pose,
-    // 2.8: solta também o esqueleto do boneco (cada um guarda uma textura na placa de vídeo) e as animações dele
-    largar(p) { ESPERA.delete(p); const M = p.M; if (!M) return; M.mix.stopAllAction(); M.mix.uncacheRoot(M.raiz); p.g.remove(M.raiz); M.malha.skeleton.dispose(); },
+    // 2.8: solta também o esqueleto do boneco (cada um guarda uma textura na placa de vídeo) e as animações dele; 2.9: e as cores da roupa
+    largar(p) { ESPERA.delete(p); const M = p.M; if (!M) return; M.mix.stopAllAction(); M.mix.uncacheRoot(M.raiz); p.g.remove(M.raiz); M.malha.skeleton.dispose(); largarCor(M.malha.geometry); },
     congelar(p, on) { if (p.M) p.M.parado = on; },
-    recolorir(p) { if (p.M) p.M.malha.geometry = geoCores(p.M.nome, p.o); },
+    recolorir(p) { if (p.M) { const g = p.M.malha.geometry; p.M.malha.geometry = geoCores(p.M.nome, p.o); usar(p.M.malha.geometry); largarCor(g); } },
     // carros e super cliente
     geoCarro: geoCarroTrafego, geoVeic, vipChega, limparVip, HELI,
     // os carros da avenida freiam se há um carrão parado logo à frente

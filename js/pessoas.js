@@ -103,6 +103,7 @@ class Pessoa {
     this.fase = Math.random() * 6; this.t = Math.random() * 20; this.semente = Math.random() * 10;
     C.scale.setScalar(0.95 + Math.random() * 0.1);
     cena.add(g);
+    if (window.LEVE) LEVE.nasce(this); // 2.9
     // 1.1: na qualidade Média/Ultra, troca pelo boneco 3D (js/visual.js)
     if (typeof VISUAL !== 'undefined') VISUAL.vestir(this);
   }
@@ -193,7 +194,7 @@ class Pessoa {
     this.mAnte.forEach(m => { m.geometry = this.geoAnte(camisa); });
     this.refazer();
   }
-  remover() { if (typeof VISUAL !== 'undefined') VISUAL.largar(this); cena.remove(this.g); if (this.est) this.est.geometry.dispose(); if (this.meioG) Object.values(this.meioG).forEach(g => g.dispose()); }
+  remover() { if (window.LEVE) LEVE.sai(this); if (typeof VISUAL !== 'undefined') VISUAL.largar(this); cena.remove(this.g); if (this.est) this.est.geometry.dispose(); if (this.meioG) Object.values(this.meioG).forEach(g => g.dispose()); }
   // "estátua": de longe, quem está parado (sentado ou em pé) vira uma peça só (1 desenho em vez de 11)
   estatua(on) {
     if (this.M) { this._e = on; VISUAL.congelar(this, on); return; } // boneco 3D: de longe só para de se mexer
@@ -221,11 +222,13 @@ class Pessoa {
     this.tronco.visible = !on; if (this.mMeio) this.mMeio.visible = on;
   }
   // a estátua fica velha quando a roupa ou o que carrega muda
-  refazer() { if (this.meioG) { Object.values(this.meioG).forEach(g => g.dispose()); this.meioG = null; const m = this._m; this._m = undefined; if (m) this.meio(true); } if (this.est) { this.g.remove(this.est); this.est.geometry.dispose(); this.est = null; } const e = this._e; this._e = undefined; if (e) this.estatua(true); }
+  refazer() { this._pronta = false; if (this.meioG) { Object.values(this.meioG).forEach(g => g.dispose()); this.meioG = null; const m = this._m; this._m = undefined; if (m) this.meio(true); } if (this.est) { this.g.remove(this.est); this.est.geometry.dispose(); this.est = null; } const e = this._e; this._e = undefined; if (e) this.estatua(true); }
   // liga/desliga a sombra (quem está sentado não precisa: fica mais leve)
   sombra(on) { if (this._s === on) return; this._s = on; this.g.traverse(o => { if (o.isMesh) o.castShadow = on; }); }
   // poses: sentado, digitar, martelar, andar e parado
   pose(tipo, dt) {
+    // 2.9: o corpo só se mexe no último passo do quadro (com o tempo de todos os passos) e se estiver na tela
+    if (window.LEVE) { this._dt = Math.min(2, (this._dt || 0) + dt); if (!LEVE.posar || (this._fora && (!this.M || this.M.tipo === tipo))) return; dt = this._dt; this._dt = 0; }
     if (this.M && VISUAL.pose(this, tipo, dt)) return;
     this.fase += dt * 8.4; this.t += dt;
     const s = Math.sin(this.fase), c = Math.cos(this.fase), C = this.corpo, T = this.tronco, K = this.cabeca;

@@ -48,7 +48,7 @@ const evK = k => !semEv && S.ev && S.ev.k === k;
 // 1.7 relógio do expediente (js/expediente.js): plantão a 70% e recesso; com o jogo fechado (semEv) não conta
 const velExp = () => !semEv && window.EXPD ? EXPD.vel() : 1;
 const velExpJ = () => !semEv && window.EXPD ? EXPD.velJul() : 1;
-const regraP = () => semEv ? 1 : VIAGEM.multRegra(); // 2.6: a regra própria do país (o elétrico de Portugal)
+const regraP = () => semEv && !(PAIS().regra || {}).sempre ? 1 : VIAGEM.multRegra(); // 2.6: a regra própria do país (o elétrico de Portugal); 2.9: a dos Emirados (sempre) vale também com o jogo fechado
 const multEv = i => regraP() * (evK('conc') ? 2 : 1) * (evK('inss') && i === S.ev.i ? 5 : 1);
 // modo história (js/historia.js): vocação e impulso das escolhas
 const multH = () => window.HIST ? HIST.mult() : 1;
@@ -101,8 +101,10 @@ function etq(cls, html, tag = 'div') {
 function por(el, x, y, z, vis = true) {
   if (vis) { V.set(x, y, z).project(cam); vis = V.z < 1 && Math.abs(V.x) < 1.15 && Math.abs(V.y) < 1.15; }
   if (vis !== el._v) { el.style.display = vis ? '' : 'none'; el._v = vis; }
-  if (vis) el.style.transform = `translate(${((V.x + 1) / 2 * W).toFixed(1)}px,${((1 - V.y) / 2 * H).toFixed(1)}px)`;
+  if (vis) mover(el, (V.x + 1) / 2 * W, (1 - V.y) / 2 * H);
 }
+// 2.9: só mexe na etiqueta quando o lugar dela mudou
+function mover(el, x, y) { const t = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; if (el._tr !== t) { el._tr = t; el.style.transform = t; } }
 // as etiquetas somem aos poucos quando o zoom se afasta (pedido de 21/12/2026: "só deixa bem perto mesmo").
 // Conta quantos andares cabem na altura da tela: até ETQ_PERTO aparecem inteiras; de ETQ_LONGE para cima, somem.
 // As urgentes (classe 'urg': passo da história piscando, super cliente, andar pronto…) ficam, só que menores.
@@ -471,7 +473,7 @@ function fundirMesas(i) {
   if (!s.mesas.length || NASC.some(q => s.mesas.includes(q.g))) return;
   const g = new THREE.Group(); s.mesas.forEach(m => { m.visible = true; g.add(m.clone()); }); cena.add(g);
   s.mesaU = new THREE.Mesh(assar(g, cena), MAT_V); s.mesaU.castShadow = true; s.mesaU.receiveShadow = true; cena.remove(g);
-  cena.add(s.mesaU); s.mesas.forEach(m => { m.visible = false; });
+  cena.add(s.mesaU); soFrente(s.mesaU); s.mesas.forEach(m => { m.visible = false; }); // 2.9: só as faces que a câmera alcança
 }
 function syncMesas(animar) {
   for (let i = 0; i < S.n; i++) {
@@ -631,9 +633,9 @@ function sentenca(v) {
   const x = S.tut >= 9 ? Math.random() : 1;
   if (x < 3 * REC.ch) return novaDecisao(x < REC.ch ? 'imp' : x < 2 * REC.ch ? 'ape' : 'pag', v);
   // 2.7: nos Estados Unidos, uma parte das sentenças vai a júri (js/pais-us.js); nunca paga menos que a comum
-  const jr = S.tut >= 9 && PAIS().juri ? PAIS().juri() : null;
+  const jr = S.tut >= 9 && PAIS().juri ? PAIS().juri() : null; let ts;
   if (jr) { S.cont.regra_us = (S.cont.regra_us || 0) + 1; creditar(v * jr.x, 'Júri: ' + jr.votos + ' de 12 votos! ×' + NF1.format(jr.x), 'pop tap', 'sentença do júri (' + jr.votos + ' de 12 votos)'); }
-  else if (S.tut >= 9 && PAIS().sentenca) { const p = PAIS().sentenca(S); creditar(v * p.x, p.t, 'pop tap', p.de); } // 2.8: o precedente (js/pais-gb.js)
+  else if (S.tut >= 9 && PAIS().sentenca && (ts = PAIS().sentenca(S))) { creditar(v * ts.x, ts.t, 'pop tap', ts.de); } // 2.8: o precedente (js/pais-gb.js); 2.9: o trem-bala (js/pais-jp.js)
   else creditar(v, 'Sentença procedente!');
   // 2.3: a primeira sentença de cada filial explica por que já vem alta
   if (S.fil1) { delete S.fil1; explica = v; }
@@ -1101,9 +1103,9 @@ function painel() {
       <div class="bt">${u.mgr ? '' : '<button class="act" id="pT"><small>Mandar trabalhar</small><b>Peticionar</b></button>'}${b.h}</div>`;
   } else if (sel.k === 'prot' || sel.k === 'forum') {
     const P = sel.k === 'prot', u = P ? S.prot : S.forum, cfg = P ? PROT : FORUM, L = u.lvl;
-    const b = botoes(u, cfg.c, R_LOG, P ? precoExp() : precoFor(), sel.k), L2 = L + b.n, cap = P ? capProt : capForum, pt = proxTrab(L);
+    const b = botoes(u, cfg.c, R_LOG, P ? precoExp() : precoFor(), sel.k), L2 = L + b.n, cap = P ? capP : capF, pt = proxTrab(L);
     h = `<div class="ph"><div><h2>${P ? 'Expedição' : 'Fórum'}</h2><span class="lv">Nível ${L}</span><p class="sb">${P ? 'Os estagiários recolhem as petições nas mesas de apoio de cada andar (de elevador) e trazem para a Expedição.' : 'Os correspondentes levam os processos ao fórum. O juiz julga e, quando sai a sentença, os honorários caem no cofre. De vez em quando a sentença é improcedente, o réu recorre ou não paga: aí você decide no cartão, e o caso pode subir aos tribunais (até a 3ª instância).'}</p></div><button class="x" id="pX">Fechar</button></div>
-      <div class="st">${estat(P ? 'Estagiários' : 'Correspondentes', nTrab(L), pt ? '+1 no nível ' + pt : '')}${estat('Leva por viagem', R(cap(L)), '→ ' + R(cap(L2)))}${estat('Velocidade', NF2.format(velEf(L)) + ' m/s', '→ ' + NF2.format(velEf(L2)) + ' m/s')}${estat('Ritmo máximo', R(P ? ritmoProt() : ritmoForum()) + '/s', u.mgr ? 'automático' : 'só quando você toca')}${P ? '' : estat('Prazo de julgamento', seg(JUL_SEG / velJulBase()), S.vip > Date.now() || S.superG ? 'acelerado' : 'Passe VIP e Super Gerente aceleram') + estat('Em julgamento', R(S.jul.reduce((a, l) => a + l.v, 0)), S.jul.length + (S.jul.length === 1 ? ' processo' : ' processos')) + (S.trib && S.trib.length ? estat('Nos tribunais', R(S.trib.reduce((a, p) => a + p.v, 0)), S.trib.length + (S.trib.length === 1 ? ' processo' : ' processos') + ' em recurso') : '')}</div>
+      <div class="st">${estat(P ? 'Estagiários' : 'Correspondentes', nTrab(L), pt ? '+1 no nível ' + pt : '')}${estat('Leva por viagem', R(cap(L)), '→ ' + R(cap(L2)))}${estat('Velocidade', NF2.format(velEf(L)) + ' m/s', '→ ' + NF2.format(velEf(L2)) + ' m/s')}${estat('Ritmo máximo', R(P ? ritmoProt() : ritmoForum()) + '/s', u.mgr ? 'automático' : 'só quando você toca')}${P ? '' : estat('Prazo de julgamento', seg(JUL_SEG / velJulBase()), S.vip > Date.now() || S.superG ? 'acelerado' : 'Passe VIP e Super Gerente aceleram') + estat('Em julgamento', R(S.jul.reduce((a, l) => a + l.v, 0)), S.jul.length + (S.jul.length === 1 ? ' processo' : ' processos')) + (PAIS().linhaForum ? estat(...PAIS().linhaForum(S)) : '') + (S.trib && S.trib.length ? estat('Nos tribunais', R(S.trib.reduce((a, p) => a + p.v, 0)), S.trib.length + (S.trib.length === 1 ? ' processo' : ' processos') + ' em recurso') : '')}</div>
       <div class="bt">${u.mgr ? '' : `<button class="act" id="pT"><small>Mandar agora</small><b>${P ? 'Buscar petições' : 'Levar ao fórum'}</b></button>`}${b.h}${!P && S.jul.length ? `<button class="dia" id="dJ" ${S.diam < 2 ? 'disabled' : ''}><small>Sair todas as sentenças agora</small><b>2 diamantes</b></button>` : ''}${!P && S.trib && S.trib.length ? `<button class="dia" id="dR" ${S.diam < 2 ? 'disabled' : ''}><small>Julgar os recursos agora</small><b>2 diamantes</b></button>` : ''}</div>`;
   } else if (sel.k === 'abrir' && S.obra) {
     const d = SETORES[S.obra.i], falta = (S.obra.fim - Date.now()) / 1000, pr = 100 * obraFrac();
@@ -1442,7 +1444,7 @@ function porAbrir(pronto) {
     if (py > ct && py - MED.bh < cf && cd > min) { if (cd + MED.bw <= max) min = cd; else py = cf + MED.bh; }
   }
   const px = Math.max(min + MED.bw / 2, Math.min(max - MED.bw / 2, x));
-  CHIP_OBRA.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`;
+  mover(CHIP_OBRA, px, py);
   FIXAS.ab = [px - MED.bw / 2 - 3, py - MED.bh - 3, px + MED.bw / 2 + 3, py + 3]; // 2.8: as outras etiquetas desviam dela
 }
 const CHIP_EXP = etq('chip', '', 'button'); CHIP_EXP.inn.onclick = () => selecionar({ k: 'prot' });
@@ -1462,7 +1464,7 @@ function larg(el) { const k = el.inn._t + '|' + ETQ_K + '|' + W + 'x' + H; if (e
 // 2.8: caixas fixas da tela (caso especial, evento e impulsos). Etiqueta que cairia embaixo de uma delas sai do caminho.
 const FIXAS = { n: 0, l: [], tip: null, ab: null };
 function medirFixas() {
-  if (FIXAS.n++ % 8) return; const a = $('app').getBoundingClientRect();
+  if (FIXAS.n++ % (etqA > 0 ? 8 : 2)) return; const a = $('app').getBoundingClientRect();
   const caixa = e => { const r = e.getBoundingClientRect(); return [r.left - a.left - 3, r.top - a.top - 3, r.right - a.left + 3, r.bottom - a.top + 3]; };
   FIXAS.l = [document.getElementById('casoB'), $('evb'), ...document.querySelectorAll('.hist-imp')].filter(e => e && !e.hidden && e.offsetWidth)
     .map(caixa);
@@ -1487,7 +1489,7 @@ function porPlaca(el, y) {
   for (let k = 0, c; k < 3 && (c = tapada(xp, ys - 10, xp + w, ys + 10)); k++) { ys = c[3] + 11; cx = true; }
   const vis = V.z < 1 && Math.abs(V.y) < 1.1 && dir > -0.9 && xl < W && !(cx && ys - (1 - V.y) / 2 * H > 0.5 * AND / escala());
   if (vis !== el._v) { el.style.display = vis ? '' : 'none'; el._v = vis; }
-  if (vis) el.style.transform = `translate(${xp.toFixed(1)}px,${ys.toFixed(1)}px)`;
+  if (vis) mover(el, xp, ys);
 }
 const nomePlaca = i => (i ? i + 'º · ' : 'Térreo · ') + SETORES[i].n;
 function placas() {
@@ -1499,7 +1501,7 @@ function placas() {
   if (ver) {
     txt(PLACA_FOR.inn, 'Fórum'); por(PLACA_FOR, 28.3, 8.6, 4.6);
     // perto da borda direita, não fica embaixo dos botões da câmera
-    if (PLACA_FOR._v) { const x = (V.x + 1) / 2 * W, y = (1 - V.y) / 2 * H, m = MED.cx - larg(PLACA_FOR) - 4; if (x > m && x < W && y < MED.cy + 18) PLACA_FOR.style.transform = `translate(${m.toFixed(1)}px,${y.toFixed(1)}px)`; PLACA_FOR._px = Math.min(x, m); PLACA_FOR._py = y; larg(PLACA_FOR); }
+    if (PLACA_FOR._v) { const x = (V.x + 1) / 2 * W, y = (1 - V.y) / 2 * H, m = MED.cx - larg(PLACA_FOR) - 4; if (x > m && x < W && y < MED.cy + 18) mover(PLACA_FOR, m, y); PLACA_FOR._px = Math.min(x, m); PLACA_FOR._py = y; larg(PLACA_FOR); }
   } else por(PLACA_FOR, 0, 0, 0, false);
 }
 function etiquetas() {
@@ -1566,7 +1568,7 @@ function etiquetas() {
   if (ETQ_K < 1) [[CHIP_EXP, 2.25], [CHIP_REC, 7.75], [CHIPS[0], 14.5], [CHIP_FOR, 28.3]].forEach(([c, x]) => { if (!c._u) return; por(c, x, 0, 7.2); c._px = (V.x + 1) / 2 * W;
     // 2.8: e sobe um pouco se a mensagem de baixo da tela for encostar nela
     const t = FIXAS.tip, y = (1 - V.y) / 2 * H, lw = c.inn.offsetWidth / 2 + 2, lh = c.inn.offsetHeight;
-    if (t && c._v && c._px + lw > t[0] && c._px - lw < t[2] && y + lh + 4 > t[1] && y - lh < t[3]) c.style.transform = `translate(${c._px.toFixed(1)}px,${(t[1] - lh - 5).toFixed(1)}px)`;
+    if (t && c._v && c._px + lw > t[0] && c._px - lw < t[2] && y + lh + 4 > t[1] && y - lh < t[3]) mover(c, c._px, t[1] - lh - 5);
   });
   if (etqA > 0) [...CHIPS, CHIP_EXP, CHIP_FOR, CHIP_REC, CHIP_COB, ...(window.ESTAC ? [ESTAC.chip] : [])].forEach(e => livrar(e));
   [...PL, PL_EXP].forEach(e => livrar(e, true));
@@ -1751,6 +1753,7 @@ function viajar(para) {
   if (S.ev.k === 'inss') S.ev.i = Math.min(S.ev.i, S.n - 1);
   const P = VIAGEM.pass(); if (para !== 'br' && !P.vis[para]) P.vis[para] = Date.now();
   zerarContas(); VIAGEM.limparRegra();
+  cardRec = null; cartao(); // 2.9: a caixa de decisão (recurso, acordo) é a de lá, com a moeda de lá
   salvar(); checarObra(false); syncAgentes(); selecionar(null); aplicarNomes(); enquadrar(); auraN = -1;
   FX.confete(9, 3, 70); SOM.fanfarra(); faixa(v.novo ? PAIS().nome + '!' : 'De volta ' + PAIS().de, nomeCidade(S.filial));
   if (v.novo && PAIS().chegada && window.HIST) HIST.cena(PAIS().chegada, () => fala(PAIS().regra.icone + ' ' + PAIS().regra.nome + ': ' + PAIS().regra.frase, 9000));
@@ -1905,6 +1908,8 @@ function hud() {
   const lado = !pn.hidden && !pn.classList.contains('compacto') && LADO.matches; tp.classList.toggle('lado', lado);
   const bb = (pn.hidden || lado ? (LADO.matches ? 10 : 58) : pn.offsetHeight + 10) + 'px'; if (tp._b !== bb) { tp._b = bb; tp.style.setProperty('--tipb', bb); }
   lugarDica(tp, lado || !pn.hidden);
+  // 2.9: a mensagem abriu, fechou ou mudou de tamanho: o valor das pilhas sai de baixo dela na mesma hora
+  const kt = (tp.hidden ? '' : t) + '|' + bb + lado; if (kt !== FIXAS.k) { FIXAS.k = kt; FIXAS.n = 0; if (etqA > 0) { medirFixas(); FIXAS.n = 0; [...PL, PL_EXP].forEach(e => livrar(e, true)); } }
   // botão "Todos os poderes": some sem coordenador, fica apagado sem poder pronto, bolinha com quantos estão prontos
   const cs = coordsPoder(), np = cs.filter(c => poderPronto(c[0], now)).length, pb = $('podT'), pq = $('podN');
   if (pb) { if (pb.hidden !== !cs.length) pb.hidden = !cs.length; pb.classList.toggle('apagado', !np); txt(pq, String(np)); pq.hidden = !np; }
@@ -1986,7 +1991,7 @@ function logica(dt) {
   proxCarro -= dt;
   if (proxCarro <= 0 && CARROS.length < 5) { CARROS.push(new Carro()); proxCarro = 2.5 + Math.random() * 4; }
   for (let k = CARROS.length - 1; k >= 0; k--) if (!CARROS[k].upd(dt, gente)) { cena.remove(CARROS[k].g); CARROS.splice(k, 1); }
-  rodarEvento(dt / VELOC); VIAGEM.tick(dt, dt / VELOC);
+  rodarEvento(dt / VELOC); VIAGEM.tick(dt, dt / VELOC); if (PAIS().tick) PAIS().tick(dt); // 2.9: o que anda só nesse país
   // conselho do mentor de tempos em tempos
   if (S.tut >= 9) { proxConselho -= dt / VELOC; if (proxConselho <= 0) { proxConselho = 300; if (Date.now() > avisoAte && Date.now() > falaAte) fala('Dica do Dr. Otávio: ' + CONSELHOS[conselhoI++ % CONSELHOS.length], 9000); } }
   // portas de vidro da entrada abrem quando alguém chega perto
@@ -1995,14 +2000,19 @@ function logica(dt) {
   for (let k = POPS.length - 1; k >= 0; k--) { const o = POPS[k]; o.t += dt / VELOC; o.y += dt / VELOC * 0.7; o.el.style.opacity = Math.max(0, 1 - o.t / 1.6) * (o.el.classList.contains('urg') || etqA < 0 ? 1 : etqA); if (o.t > 1.6) { o.el.remove(); POPS.splice(k, 1); } }
 }
 function quadro(agora) {
-  let dt = (agora - antes) / 1000; antes = agora;
+  // 2.9: economia de bateria (ou menu e janela na frente): 30 quadros por segundo; o tempo pulado entra no próximo
+  if (LEVE.pular(agora, antes, PTR.size || irAlvo || Math.abs(CAM.vx) + Math.abs(CAM.vy) > 0.05)) { requestAnimationFrame(quadro); return; }
+  LEVE.medir(agora);
+  let dt = Math.max(0, (agora - antes) / 1000); antes = agora; // 2.9: o tempo do jogo nunca anda para trás
   // 2.0: o tempo parado conta. Mais de 10 s: ganho com o jogo fechado (janela "Bem-vindo de volta").
   // De 1 a 10 s (antes descartado): o jogo anda esse tempo de verdade, em passos de 0,05 s.
   if (dt > 10) { offline(dt); dt = 0; }
   vivo = Date.now();
   VELOC = VELO.passo(dt, pausaRec());
-  let resto = Math.min(dt, 10) * VELOC;
-  while (resto > 0) { const p = Math.min(resto, 0.05); logica(p); resto -= p; }
+  // 2.9: passos de 1/60 s com qualquer número de quadros por segundo: o escritório produz o mesmo em todo aparelho.
+  // Pausa de mais de 1 s: passos de 0,05 s, como antes. Os bonecos só mexem o corpo no último passo.
+  const tj = Math.min(dt, 10) * VELOC, np = tj <= 0 ? 0 : dt <= 1 ? Math.max(1, Math.round(tj * 60)) : Math.ceil(tj / 0.05);
+  for (let k = 1; k <= np; k++) { LEVE.posar = k === np; logica(tj / np); }
   const fd = Math.min(dt, 0.1);
   if (irAlvo) { CAM.tx += (irAlvo.x - CAM.tx) * Math.min(1, dt * 3); CAM.ty += (irAlvo.y - CAM.ty) * Math.min(1, dt * 3); limitar(); if (Math.hypot(irAlvo.x - CAM.tx, irAlvo.y - CAM.ty) < 0.05) irAlvo = null; }
   else if (!PTR.size && (Math.abs(CAM.vx) + Math.abs(CAM.vy) > 0.05)) { CAM.tx += CAM.vx * fd; CAM.ty += CAM.vy * fd; CAM.vx *= Math.pow(0.04, fd); CAM.vy *= Math.pow(0.04, fd); limitar(); }
@@ -2015,8 +2025,9 @@ function quadro(agora) {
   // 2.5: o mapa segue a cidade do jogo salvo; 2.6: e o país (com fórum, bandeira e preços das placas)
   const mp = VIAGEM.mapa(); if (CENARIO.filial !== mp) { CENARIO.trocar(mp); VIAGEM.vestir(); if (window.ESTAC) ESTAC.precos(); render.shadowMap.needsUpdate = true; }
   FX.upd(fd, S.n, fd * VELOC);
+  LEVE.ver(cam, !longe && QUAL.sombra > 0);
   render.render(cena, cam);
-  etqZoom(); etiquetas(); hud(); VIAGEM.pilula();
+  if (LEVE.etiquetas(agora, CAM.tx + '|' + CAM.ty + '|' + CAM.d + '|' + W + 'x' + H + '|' + OV.childElementCount, etqA > 0 || POPS.length)) { etqZoom(); etiquetas(); hud(); VIAGEM.pilula(); }
   if (agora - ultPainel > 250) { ultPainel = agora; painel(); }
   if (agora - ultMeta > 1000) { ultMeta = agora; checarMetas(true); if (window.HIST) HIST.tick(); CASOS.tick(); if (S.volta) mostrarVolta(); explicarFilial(); }
   requestAnimationFrame(quadro);

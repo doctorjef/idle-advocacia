@@ -33,11 +33,14 @@ const OPC = (() => {
   }
   const det = detectar();
   const q = (o.qAuto === false && QUALIDADES[o.q]) ? o.q : det.q;
-  const st = { q, qAuto: !(o.qAuto === false && QUALIDADES[o.q]), vm: vol(o.vm, 0.8), ve: vol(o.ve, 1), vc: vol(o.vc, 1) };
+  const st = { q, qAuto: !(o.qAuto === false && QUALIDADES[o.q]), vm: vol(o.vm, 0.8), ve: vol(o.ve, 1), vc: vol(o.vc, 1), eco: !!o.eco, sug: !!o.sug };
   const gravar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(st)); } catch (e) { } };
   return {
     get q() { return st.q; }, get qAuto() { return st.qAuto; }, det,
     get Q() { return QUALIDADES[st.q]; },
+    // 2.9: economia de bateria (30 quadros por segundo) e a sugestão para aparelho lento, que só aparece uma vez
+    get eco() { return st.eco; }, definirEco(v) { st.eco = !!v; gravar(); },
+    get sugerido() { return st.sug; }, sugerir() { st.sug = true; gravar(); },
     vol: k => st[k],
     definirVol(k, v) { st[k] = Math.max(0, Math.min(1, v)); gravar(); },
     // trocar a qualidade vale ao reabrir o jogo (o desenho 3D é criado com ela)

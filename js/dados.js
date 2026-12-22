@@ -101,7 +101,7 @@ function fmt(x) {
   if (!isFinite(x)) return '∞';
   if (x < 1000) return x < 10 ? NF1.format(x) : NF2.format(Math.floor(x));
   let i = 0;
-  while (x >= 1000 && i < SUF.length - 1) { x /= 1000; i++; }
+  while (x >= 999.995 && i < SUF.length - 1) { x /= 1000; i++; } // 2.9: 999,995 e não 1000, para nunca sair “1.000 mi” no lugar de “1 bi”
   return NF2.format(x) + SUF[i];
 }
 const R = x => PAIS().moeda + '\u00a0' + fmt(x);
@@ -186,7 +186,7 @@ const RECEP_ITENS = [
 // com o prêmio em diamantes (pequena 50, média 100, grande 150 a 200). Quem pulou versões recebe
 // as notas e os prêmios das que faltaram, juntos. Para lançar uma versão: subir VERSAO_JOGO e
 // DATA_VERSAO e acrescentar a nota no FIM da lista (texto simples, sem emoji).
-const VERSAO_JOGO = '2.8', DATA_VERSAO = '22/12/2026';
+const VERSAO_JOGO = '2.9', DATA_VERSAO = '22/12/2026';
 const NOTAS = [
   { v: '0.6', data: '21/12/2026', premio: 150, titulo: 'Eventos, missões e conquistas', itens: [
     'Eventos de 5 minutos começam sozinhos: Semana da Conciliação, Mutirão do INSS, Plantão Judiciário e Dia do Cliente.',
@@ -383,4 +383,15 @@ NOTAS.push({ v: '2.8', data: '22/12/2026', premio: PREMIO_28, titulo: 'Inglaterr
   'Conheça o Nigel e a Élodie: 12 missões, 8 conquistas e 6 casos especiais novos.',
   'Três Super Gerentes melhoraram, sem custo para quem já tem. Helena: os advogados também andam mais rápido. Ítalo: parte das sentenças paga 3×. Sofia: cada super cliente paga uma entrada na hora.',
   'Os botões não ficam mais um em cima do outro, e viajar muito não deixa mais o jogo pesado.'
+] });
+
+const PREMIO_29 = 10;
+NOTAS.push({ v: '2.9', data: '22/12/2026', premio: PREMIO_29, titulo: 'Japão, Emirados e jogo mais leve', itens: [
+  'Tóquio: tudo em iene, valendo 1 quintilhão de vezes o seu primeiro escritório. A cada 10 sentenças procedentes passa o trem-bala, e a 10ª vale 5×.',
+  'Dubai: tudo em dirham, valendo 1 sextilhão de vezes. Cada andar pronto faz o escritório inteiro render mais 10%, até com o jogo fechado.',
+  'O Japão abre com o 4º andar de Paris. Os Emirados, com o 4º andar de Tóquio.',
+  'Conheça o Dr. Haruto e a Dra. Layla: 12 missões, 8 conquistas e 6 casos especiais novos.',
+  'O jogo ficou mais leve, com o mesmo desenho. Para gastar menos bateria, ligue a "Economia de bateria" no menu, em Opções.',
+  'Corrigido: fora do Brasil, a Expedição e o fórum mostravam um valor pequeno demais em "Leva por viagem".',
+  'Corrigido: ao viajar, a caixa de recurso ou acordo continuava com o processo e a moeda do país anterior.'
 ] });

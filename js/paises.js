@@ -126,7 +126,8 @@ const VIAGEM = (() => {
     V.m.position.set(V.x, 0, c.z);
     if (V.x > X1) { cena.remove(V.m); V.m = null; V.st = ''; V.t = r.cada - r.dura; }
   }
-  const multRegra = () => J && V.vale > 0 && PAIS().regra ? PAIS().regra.mult : 1;
+  // 2.9: sempre(S) é a regra que vale o tempo todo (a vista do alto, nos Emirados)
+  const multRegra = () => { const r = J && PAIS().regra; return !r ? 1 : r.sempre ? r.sempre(S()) : V.vale > 0 ? r.mult : 1; };
   // os carros da faixa freiam atrás do veículo da regra (como atrás do carrão do super cliente)
   const obstaculo = (x, z) => !!V.m && Math.abs(z - V.m.position.z) < 1.2 && Math.abs(x - V.x) < 8;
   // pílula pequena no alto, com X (igual à do impulso da história)
@@ -197,7 +198,7 @@ const VIAGEM = (() => {
     const a = PAISES[paisAgora()], at = paisAgora();
     const arcos = ORDEM_PAISES.slice(1).map((k, i) => { const p = PAISES[ORDEM_PAISES[i]], q = PAISES[k], x1 = px(p.lon), y1 = py(p.lat), x2 = px(q.lon), y2 = py(q.lat); return `<path class="rt${mundo(k) ? ' foi' : ''}" d="M${x1.toFixed(1)} ${y1.toFixed(1)}Q${((x1 + x2) / 2).toFixed(1)} ${(Math.min(y1, y2) - 16).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}"/>`; }).join('');
     const pinos = ORDEM_PAISES.map(k => { const p = PAISES[k], x = px(p.lon), y = py(p.lat); return `<circle class="pn ${k === at ? 'aqui' : p.breve ? 'breve' : liberado(k) || MODO_TESTE ? 'pode' : 'fecha'}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${k === at ? 6 : p.breve ? 3.4 : 5}"/>`; }).join('');
-    const rot = ORDEM_PAISES.filter(k => !PAISES[k].breve).map(k => { const p = PAISES[k], e = k !== 'br' && k !== 'fr'; return `<text x="${(px(p.lon) + (e ? -9 : 10)).toFixed(1)}" y="${(py(p.lat) + (k === 'gb' ? 0 : k === 'fr' ? 7 : 4)).toFixed(1)}" text-anchor="${e ? 'end' : 'start'}">${p.nome}</text>`; }).join('');
+    const rot = ORDEM_PAISES.filter(k => !PAISES[k].breve).map(k => { const p = PAISES[k], e = k !== 'br' && k !== 'fr'; if (k === 'jp') return `<text x="${px(p.lon).toFixed(1)}" y="${(py(p.lat) + 17).toFixed(1)}" text-anchor="middle">${p.nome}</text>`; return `<text x="${(px(p.lon) + (e ? -9 : 10)).toFixed(1)}" y="${(py(p.lat) + (k === 'gb' ? 0 : k === 'fr' ? 7 : 4)).toFixed(1)}" text-anchor="${e ? 'end' : 'start'}">${p.nome}</text>`; }).join('');
     return `<div><svg class="mundi" viewBox="0 0 368 156" role="img" aria-label="Mapa-múndi. Você está ${a.de}.">${terra}${arcos}${pinos}${rot}</svg></div>`;
   }
   const abas = q => `<div class="abas" role="tablist"><button id="vA_cid" role="tab" aria-selected="${q === 'cid'}">Cidades ${PAIS().de}</button><button id="vA_pass" role="tab" aria-selected="${q === 'pass'}">Passaporte</button></div>`;
@@ -224,7 +225,7 @@ const VIAGEM = (() => {
     const br = ORDEM_PAISES.filter(k => PAISES[k].breve);
     return `<div class="ph"><div><h2>Passaporte</h2><p class="sb">Cada país tem o seu escritório, o seu dinheiro e as suas estrelas. Quando você viaja, o que ficou para trás para no tempo e espera a sua volta.</p></div><button class="x" id="pX">Fechar</button></div>${abas('pass')}${mapaMundi()}
       <div class="vcs">${ORDEM_PAISES.filter(k => !PAISES[k].breve).map(cartao).join('')}</div>${listaMissoes()}
-      <h3 class="sub">Em breve</h3><div class="vbs">${br.map(cartao).join('')}</div>`;
+      ${br.length ? `<h3 class="sub">Em breve</h3><div class="vbs">${br.map(cartao).join('')}</div>` : ''}`;
   }
   function acao(id) {
     if (id === 'vA_cid') { J.selecionar({ k: 'filial' }); return true; }
@@ -247,7 +248,7 @@ const VIAGEM = (() => {
     [FORUM_G, FORUM_PLACA, MASTRO].forEach(o => { o.visible = br; });
     if (!br && !FORUNS[k]) {
       const g = FORUNS[k] = new THREE.Group(), B = Bloco(), BJ = Bloco();
-      p.forum.desenho(B, BJ); p.mastro(B); B.malha(MAT_V, true, g); BJ.malha(MT.janelaLuz, false, g);
+      p.forum.desenho(B, BJ); p.mastro(B); soFrente(B.malha(MAT_V, true, g)); soFrente(BJ.malha(MT.janelaLuz, false, g));
       placa(p.forum.placa, 7.2, 0.46, 28.3, p.forum.y, p.forum.z, p.forum.fundo, p.forum.letra, 0, g); cena.add(g);
     }
     Object.keys(FORUNS).forEach(q => { FORUNS[q].visible = q === k; });

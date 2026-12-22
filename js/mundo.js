@@ -202,6 +202,32 @@ function Bloco() {
   };
 }
 
+// 2.9: a câmera só desliza e aproxima, nunca gira. O que está parado e de costas para todos os lugares onde ela pode
+// ficar (as costas das paredes, o lado de trás das copas) nunca aparece: sai da peça, e a imagem fica igual.
+// Só serve para peça que não gira, não estica e não muda de lugar. Quem faz sombra fica inteiro quando há sombra.
+// Lugares da câmera, com folga: limitar() e posCam() em js/jogo.js. Se um dia ela alcançar mais longe, mude aqui também.
+const OLHO = { x: [-60, 52], y: [2, 130], z: [9, 140] };
+function soFrente(me) {
+  if (me.castShadow && QUAL.sombra > 0) return me;
+  const g = me.geometry, p = g.attributes.position; if (g.index || !p) return me;
+  me.updateWorldMatrix(true, false);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), fica = [];
+  for (let k = 0; k < p.count; k += 3) {
+    a.fromBufferAttribute(p, k).applyMatrix4(me.matrixWorld); b.fromBufferAttribute(p, k + 1).applyMatrix4(me.matrixWorld); c.fromBufferAttribute(p, k + 2).applyMatrix4(me.matrixWorld);
+    b.sub(a); c.sub(a); b.cross(c); const l = b.length(); if (l < 1e-10) continue;
+    const v = b.x * (OLHO.x[b.x > 0 ? 1 : 0] - a.x) + b.y * (OLHO.y[b.y > 0 ? 1 : 0] - a.y) + b.z * (OLHO.z[b.z > 0 ? 1 : 0] - a.z);
+    if (v > -0.01 * l) fica.push(k);
+  }
+  if (fica.length * 3 === p.count) return me;
+  const n = new THREE.BufferGeometry();
+  Object.keys(g.attributes).forEach(q => {
+    const v = g.attributes[q], t = v.itemSize, o = new Float32Array(fica.length * 3 * t);
+    fica.forEach((k, i) => o.set(v.array.subarray(k * t, (k + 3) * t), i * 3 * t));
+    n.setAttribute(q, new THREE.BufferAttribute(o, t));
+  });
+  n.computeBoundingSphere(); g.dispose(); me.geometry = n; return me;
+}
+
 // ---------- peças básicas soltas (as que mudam: pilhas de papel, placas) ----------
 const ALVOS = []; // o que pode ser tocado na tela
 function caixa(w, h, d, cor, x, y, z, o = {}) {
@@ -344,7 +370,7 @@ chao(12, 9, 28.4, 2.8, matTex(TX.concreto(), 4, 3), -0.09);            // base d
   for (let k = 0; k < 5; k++) B.cx(3.6, 0.02, 0.42, 0xf4f4f4, 20.7, 0.0, 7.7 + k * 0.66);
   B.cx(0.18, 0.16, 27.2, 0xbab4a8, 18.8, 0.02, -6.4); B.cx(0.18, 0.16, 27.2, 0xbab4a8, 22.6, 0.02, -6.4);
   for (let z = -16; z < 4; z += 4) B.cx(0.14, 0.02, 2, 0xf0f0f0, 20.7, 0.0, z);
-  B.malha(MAT_V, false);
+  soFrente(B.malha(MAT_V, false));
 }
 
 // ---------- o prédio ----------
@@ -388,8 +414,8 @@ function estrutura(f, corParede) {
   return { g, B, BJ, BV };
 }
 function fecharEstrutura(e) {
-  const est = e.B.malha(MAT_V, false, e.g); est.receiveShadow = true;
-  if (!e.BJ.vazio()) e.BJ.malha(MT.janela, false, e.g);
+  const est = soFrente(e.B.malha(MAT_V, false, e.g)); est.receiveShadow = true;
+  if (!e.BJ.vazio()) soFrente(e.BJ.malha(MT.janela, false, e.g));
   if (!e.BV.vazio()) { const v = e.BV.malha(MT.vidro, false, e.g); v.renderOrder = 2; }
 }
 // piso de cada andar (com reflexo); é também o que brilha quando a parte é escolhida
@@ -506,7 +532,7 @@ function montarAndar(i) {
   // divisória de vidro do corredor (só um friso baixo para não esconder ninguém)
   BV.cx(15, 0.9, 0.03, 0xffffff, 10.2, 0.5, 5.15); e.B.cx(15, 0.05, 0.06, 0x30353c, 10.2, 0.96, 5.15);
   fecharEstrutura(e);
-  const mv = B.malha(MAT_V, true, e.g);
+  const mv = soFrente(B.malha(MAT_V, true, e.g));
   s.alvo = alvo(0.1, 17.9, yA(i), yA(i) + 3.2, 0, 7, { k: 'set', i });
 }
 function pilhaSala(i) {
@@ -669,7 +695,7 @@ const POSTES = [-12, -3, 23.6, 35, 48];
     for (let k = 0; k < 2; k++) B.cx(1.7, 0.1, 0.035, MADEIRA, x, 0.62 + k * 0.15, z + 0.24);
     [-0.75, 0.75].forEach(a => { B.cx(0.06, 0.45, 0.5, FERRO, x + a, 0.22, z); B.cx(0.05, 0.5, 0.05, FERRO, x + a, 0.65, z + 0.26); });
   });
-  B.malha(MAT_V, true);
+  soFrente(B.malha(MAT_V, true));
 }
 // ---------- fórum (ao lado do térreo, do outro lado da rua) ----------
 // 1.1: fórum clássico: escadaria, seis colunas com base e capitel, frontão com a balança da Justiça e cúpula.
@@ -717,12 +743,12 @@ const FORUM_G = new THREE.Group(); cena.add(FORUM_G);
   B.cil(1.75, 1.85, 0.9, PEDRA, 28.3, 7.55, -1.2, 28); B.cil(1.9, 1.9, 0.12, PEDRA2, 28.3, 8.02, -1.2, 28);
   B.esf(1.7, COBRE, 28.3, 8.05, -1.2, 1, 0.78, 1, 2);
   B.cil(0.22, 0.26, 0.5, PEDRA, 28.3, 9.45, -1.2, 12); B.cone(0.28, 0.4, COBRE, 28.3, 9.9, -1.2, 12); B.esf(0.07, OURO, 28.3, 10.14, -1.2);
-  B.malha(MAT_V, true, FORUM_G);
+  soFrente(B.malha(MAT_V, true, FORUM_G));
   // frontão (triângulo) e telhado
   const sh = new THREE.Shape(); sh.moveTo(-5.8, 0); sh.lineTo(5.8, 0); sh.lineTo(0, 1.7); sh.closePath();
   const fr = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 10.1, bevelEnabled: false }), mat(0xe9e3d6));
   fr.position.set(28.3, 5.56, -4.6); fr.castShadow = true; fr.receiveShadow = true; FORUM_G.add(fr);
-  BJ.malha(MT.janelaLuz, false, FORUM_G);
+  soFrente(BJ.malha(MT.janelaLuz, false, FORUM_G));
 }
 const FORUM_PLACA = placa('FÓRUM DA COMARCA', 8.4, 0.46, 28.3, 5.1, 5.47, '#e0d9c8', '#3a2d1a');
 alvo(22.8, 33.8, 0, 7, -4.6, 7.4, { k: 'forum' });

@@ -32,6 +32,7 @@ const MENU = (() => {
       ${barra('ve', 'Efeitos e ações', 'Teclado, moedas no cofre, martelo do juiz, fanfarras e diamantes.')}
       ${barra('vc', 'Cliques e botões', 'O "tic" ao tocar nos botões.')}
       <div class="mlinha"><span>Todo o som</span><button class="mbt mini" data-m="som" aria-pressed="${lig}">${lig ? ICO.somOn + ' Ligado' : ICO.somOff + ' Desligado'}</button></div>
+      <div class="mlinha"><span>Economia de bateria<small>30 quadros por segundo: o aparelho esquenta menos e a bateria dura mais. Os prazos, a velocidade e o ganho não mudam.</small></span><button class="mbt mini" data-m="eco" aria-pressed="${OPC.eco}">${OPC.eco ? 'Ligada' : 'Desligada'}</button></div>
       ${jogando ? `<div class="mlinha"><button class="mbt mini" data-m="tut">Ver o tutorial</button><button class="mbt mini perigo" data-m="reset">Recomeçar do zero</button></div>` : ''}
       <button class="mvoltar" data-m="inicio">Voltar</button>`;
   }
@@ -110,6 +111,7 @@ const MENU = (() => {
     if (b.dataset.q) return trocarQual(b.dataset.q);
     if (m === 'jogar') return jogar();
     if (m === 'som') { SOM.alternar(); if (window.JOGO) JOGO.somBotao(); return mostrar('opcoes'); }
+    if (m === 'eco') { OPC.definirEco(!OPC.eco); const y = corpo.scrollTop; mostrar('opcoes'); corpo.scrollTop = y; return; }
     if (m === 'tut' || m === 'reset') { fechar(); return JOGO.clicar(m); }
     if (TELAS[m]) mostrar(m);
   });

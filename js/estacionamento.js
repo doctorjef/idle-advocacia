@@ -93,7 +93,7 @@ const ESTAC = (() => {
     });
     // placa grande "P" na entrada
     B.cil(0.08, 0.08, 4.2, 0x5d6670, ENT_X - 2.6, 2.1, 7.3, 8);
-    B.malha(MAT_V, true, G);
+    soFrente(B.malha(MAT_V, true, G));
     const pP = placaL('P', 1.5, 1.5, ENT_X - 2.6, 4.6, 7.36, '#1f4e8c', '#ffffff');
     const pN = placaL('ESTACIONAMENTO', 3.2, 0.55, ENT_X - 2.6, 3.55, 7.36, '#1f4e8c', '#ffffff');
     // entrada e saída: setas fixas

@@ -772,7 +772,7 @@ const CENARIO = (() => {
     cfg = { nome, upd: M.upd, ceu: new THREE.Color(M.ceu || 0xcfe9f6), azul: lin(new THREE.Color(M.ceu || 0xcfe9f6).offsetHSL(0, 0.05, -0.1).getHex()), forca: M.forca || 0, tarde: M.tarde ? new THREE.Color(M.tarde) : null, brasa: M.tarde ? lin(M.tarde) : null };
     cena.fog.near = (M.neblina || [110, 380])[0]; cena.fog.far = (M.neblina || [110, 380])[1];
     G = new THREE.Group(); b = novosBlocos(); M.f();
-    Object.keys(FAB).forEach(k => { const B = b['_' + k]; if (!B || B.vazio()) return; const m = FAB[k](), me = B.malha(m, k === 'S', G); me.receiveShadow = k === 'S' || k === 'A'; if (k === 'V') cfg.vidro = m; if (k === 'C') cfg.sobrado = m; if (k === 'Z') cfg.azulejo = m; });
+    Object.keys(FAB).forEach(k => { const B = b['_' + k]; if (!B || B.vazio()) return; const m = FAB[k](), me = soFrente(B.malha(m, k === 'S', G)); me.receiveShadow = k === 'S' || k === 'A'; if (k === 'V') cfg.vidro = m; if (k === 'C') cfg.sobrado = m; if (k === 'Z') cfg.azulejo = m; });
     b = null;
     if (luzes.length) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(luzes, 3));
