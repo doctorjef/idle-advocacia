@@ -63,7 +63,7 @@ h1,h2{font-family:Rubik,Inter,sans-serif;margin:0;line-height:1.05}
 #tip::before{content:"";flex:none;width:11px;height:11px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 4px #e9b53a55}
 #tip[hidden]{display:none}
 #tip.acao{pointer-events:auto;cursor:pointer;box-shadow:0 6px 20px #0003,inset 0 0 0 2px var(--gold)}
-#tip.acao::after{content:"Ir";margin-left:auto;flex:none;background:var(--wine);color:#fff;border-radius:8px;padding:4px 10px;font-size:13px}
+#tip.acao::after{content:"Ir";order:1;flex:none;background:var(--wine);color:#fff;border-radius:8px;padding:4px 10px;font-size:13px}
 
 /* painel de melhorias */
 #painel{position:absolute;left:50%;transform:translateX(-50%);bottom:0;width:min(720px,100%);max-height:52%;overflow:auto;background:var(--wall);color:var(--ink);border-radius:18px 18px 0 0;padding:14px 16px 16px;box-shadow:0 -8px 30px #0004;display:grid;gap:10px}
@@ -515,6 +515,49 @@ body.em-cena #ov .lb.abre{visibility:hidden}
 #ov.sumiu .lb.placa{visibility:visible}
 #ov .lb.placa>*{transform:translate(0,-50%);pointer-events:none;font:600 11px/1.2 Rubik,Inter,sans-serif;color:#f6e7c8;background:rgba(28,24,30,.78);border:1px solid rgba(201,161,90,.75);border-radius:5px;padding:2px 7px;letter-spacing:.01em;box-shadow:0 1px 3px rgba(0,0,0,.35)}
 @media (min-width:1000px) and (min-height:600px){#ov .lb.placa>*{font-size:12.5px;padding:3px 9px}}
+/* ---------- versão 2.3: mensagens que diminuem com a câmera (--k, de 1 a .72, em js/jogo.js) e X para fechar ---------- */
+#ov.mini .lb.placa>*{font-size:calc(11px*var(--k,1));padding:calc(2px*var(--k,1)) calc(7px*var(--k,1));border-radius:calc(5px*var(--k,1));box-shadow:none;transition:none}
+#ov.mini .lb.abre>.chip{padding:calc(3px*var(--k,1)) calc(9px*var(--k,1));border-width:1px;border-radius:calc(8px*var(--k,1));line-height:1.15}
+#ov.mini .lb.abre>.chip b{font-size:calc(11.5px*var(--k,1))}#ov.mini .lb.abre>.chip span{font-size:calc(10.5px*var(--k,1))}
+#ov.mini .lb.urg>.chip{scale:1;padding:calc(3px*var(--k,1)) calc(8px*var(--k,1));border-radius:calc(8px*var(--k,1));transform:translate(-50%,3px)}
+#ov.mini .lb.urg>.chip b{font-size:calc(11px*var(--k,1))}#ov.mini .lb.urg>.chip span,#ov.mini .lb.urg>.chip em{display:none}
+#ov.mini .lb.urg>.pop,#ov.mini .lb.urg>.pw{scale:calc(.8*var(--k,1))}
+@media (min-width:1000px) and (min-height:600px){#ov.mini .lb.placa>*{font-size:calc(12.5px*var(--k,1))}#ov.mini .lb.abre>.chip b,#ov.mini .lb.urg>.chip b{font-size:calc(13.5px*var(--k,1))}#ov.mini .lb.abre>.chip span{font-size:calc(12px*var(--k,1))}}
+/* desenho pequeno, área de toque de 40 px ou mais */
+#ov .lb.abre>.chip::before,#ov.mini .lb.urg>.chip::before{content:"";position:absolute;inset:min(0px,calc((100% - 42px)/2)) min(0px,calc((100% - 60px)/2))}
+/* X: desenho de 22 px dentro de uma área de toque de 40 px */
+.fx{--fx:#00000030;position:relative;flex:none;width:40px;min-width:40px;height:40px;min-height:40px;margin:-9px;padding:0;border:0;border-radius:50%;color:inherit;background:radial-gradient(circle,var(--fx) 0 11px,#0000 11.6px);box-shadow:none;pointer-events:auto;touch-action:manipulation}
+.fx[hidden]{display:none}
+.fx::before,.fx::after{content:"";position:absolute;left:50%;top:50%;width:11px;height:2px;margin:-1px 0 0 -5.5px;border-radius:2px;background:currentColor;transform:rotate(45deg)}
+.fx::after{transform:rotate(-45deg)}
+#tip #tipT{flex:1 1 auto}
+#tip #tipX{order:2;--fx:light-dark(#1522301f,#ffffff2b)}
+#tip .av[hidden]{display:none}
+#tip.ver{width:auto;padding:4px 12px 4px 6px;cursor:pointer}#tip.ver::after{display:none}
+#evb #evI{box-shadow:none;background:none;color:inherit;font:inherit;padding:0;border-radius:99px;display:flex;align-items:center;gap:6px;min-height:0;min-width:0}
+#evb #evH{cursor:pointer}
+#evb .fx{margin:-9px -8px -9px -10px}
+.hist-imp .fx{margin:-10px -16px -10px -10px}
+#rcs>.fx{position:absolute;right:8px;top:8px;--fx:light-dark(#1522301f,#ffffff2b)}
+#rcs .rcs-t{padding-right:34px}
+#rcs.rec{width:auto;padding:0;background:none;box-shadow:none;animation:none}
+#rcs .rcs-abre{display:flex;align-items:center;gap:6px;min-height:40px;font-weight:700;font-size:13px;background:var(--wall);color:var(--ink);border-radius:99px;padding:4px 14px;box-shadow:0 3px 12px #0004,inset 0 0 0 2px var(--gold)}
+#rcs .rcs-abre .ic{width:18px;height:18px}
+#rate.de{color:#ffe08a;font-weight:700}
+/* dica estreita, ao lado do prédio: o "Ir" vai para o fim do texto (a dica inteira recebe o toque) */
+#tip.estreita,#tip.lado.estreita{left:8px;transform:none;width:auto;min-width:0}
+#tip.baixa,#tip.lado.baixa{bottom:8px}
+#tip.direita,#tip.lado.direita{left:auto;right:8px;transform:none}
+#tip.estreita::before,#tip.estreita.acao::after,#tip.estreita .av{display:none}
+#tip.estreita.acao #tipT::after{content:" Ir ›";color:var(--gold2);font-weight:800;white-space:nowrap}
+/* a dica acompanha a câmera: de longe, menor e só do tamanho do texto */
+@media (max-height:500px) and (orientation:landscape){
+ #tip,#tip.lado{width:fit-content;max-width:min(400px,46%);bottom:max(var(--tipb,10px),env(safe-area-inset-bottom));font-size:calc(12.5px*(.45 + .55*var(--k,1)));padding:5px 8px;gap:7px;line-height:1.25}
+ #tip .av{width:calc(28px*(.3 + .7*var(--k,1)));height:calc(28px*(.3 + .7*var(--k,1)))}
+ #tip.acao::after{font-size:12px;padding:3px 9px}
+ #rcs .rcs-abre{font-size:11.5px}
+}
+@media (min-height:501px) and (min-width:641px){#tip{width:fit-content;max-width:min(620px,calc(100% - 24px));font-size:calc(15px*(.4 + .6*var(--k,1)))}}
 </style>
 </head>
 <body>
@@ -536,8 +579,8 @@ body.em-cena #ov .lb.abre{visibility:hidden}
    <button id="zM" aria-label="Aproximar" data-ic="mais"></button><button id="zm" aria-label="Afastar" data-ic="menos"></button><button id="cen" aria-label="Ver o prédio inteiro">Prédio</button><button id="cEst" aria-label="Ver o estacionamento">Vagas</button>
   </div>
  </header>
- <button id="evb" hidden aria-label="Evento em andamento: ver detalhes"></button>
- <div id="tip" role="button" tabindex="0" aria-live="polite" hidden></div>
+ <div id="evb" role="group" aria-label="Evento em andamento" hidden><button type="button" id="evI" aria-label="Ver detalhes do evento"></button><b id="evH"></b><button type="button" id="evX" class="fx" aria-label="Fechar este aviso"></button></div>
+ <div id="tip" role="button" tabindex="0" aria-live="polite" hidden><span class="av" id="tipA" hidden></span><span id="tipT"></span><button type="button" id="tipX" class="fx" aria-label="Fechar esta mensagem"></button></div>
  <section id="painel" hidden></section>
  <div class="foot" id="hud2"><button id="tut">Tutorial</button><button id="reset">Recomeçar</button></div>
  <div id="carregando">Abrindo o escritório…</div>
@@ -555,26 +598,26 @@ body.em-cena #ov .lb.abre{visibility:hidden}
 <script>
 if (!window.THREE) document.getElementById('carregando').textContent = 'Não foi possível carregar o 3D. Verifique a internet e abra de novo.';
 </script>
-<script src="js/dados.js?v=33"></script>
-<script src="js/opcoes.js?v=33"></script>
-<script src="js/mundo.js?v=33"></script>
-<script src="js/pessoas.js?v=33"></script>
-<script src="js/GLTFLoader.js?v=33"></script>
-<script src="js/SkeletonUtils.js?v=33"></script>
-<script src="js/visual.js?v=33"></script>
-<script src="js/icones.js?v=33"></script>
-<script src="js/som.js?v=33"></script>
-<script src="js/efeitos.js?v=33"></script>
-<script src="js/estacionamento.js?v=33"></script>
-<script src="js/historia.js?v=33"></script>
-<script src="js/velocidade.js?v=33"></script>
-<script src="js/jogo.js?v=33"></script>
-<script src="js/expediente.js?v=33"></script>
+<script src="js/dados.js?v=47"></script>
+<script src="js/opcoes.js?v=47"></script>
+<script src="js/mundo.js?v=47"></script>
+<script src="js/pessoas.js?v=47"></script>
+<script src="js/GLTFLoader.js?v=47"></script>
+<script src="js/SkeletonUtils.js?v=47"></script>
+<script src="js/visual.js?v=47"></script>
+<script src="js/icones.js?v=47"></script>
+<script src="js/som.js?v=47"></script>
+<script src="js/efeitos.js?v=47"></script>
+<script src="js/estacionamento.js?v=47"></script>
+<script src="js/historia.js?v=47"></script>
+<script src="js/velocidade.js?v=47"></script>
+<script src="js/jogo.js?v=47"></script>
+<script src="js/expediente.js?v=47"></script>
 <script>
 document.querySelectorAll('[data-ic]').forEach(e => e.insertAdjacentHTML('afterbegin', ICO[e.dataset.ic]));
 { const h = document.getElementById('hud'), f = () => document.documentElement.style.setProperty('--hudh', h.offsetHeight + 'px'); new ResizeObserver(f).observe(h); f(); }
 </script>
-<script src="js/menu.js?v=33"></script>
-<script src="js/atualizacao.js?v=33"></script>
+<script src="js/menu.js?v=47"></script>
+<script src="js/atualizacao.js?v=47"></script>
 </body>
 </html>

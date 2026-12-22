@@ -7,6 +7,7 @@
 const $ = id => document.getElementById(id);
 const SAVE = 'idleAdvocacia.v3', SAVE_07 = 'idleAdvocacia.v2', COPIA_07 = 'idleAdvocacia.copia-0.7';
 let S;
+filialAgora = () => (S && S.filial) || 0;
 const novo = () => ({
   v: 3, cash: 10, life: 0, last: Date.now(), n: 1,
   set: SETORES.map(() => ({ lvl: 1, mgr: false, ab: { u: 0, c: 0 }, pile: 0 })),
@@ -39,7 +40,7 @@ const AUTO = [
 ];
 const fmtD = x => x < 1e6 ? Math.floor(x).toLocaleString('pt-BR') : fmt(x);
 const st = k => (S.stars && S.stars[k]) || 0;
-const multG = () => (1 + 0.1 * S.rep) * Math.pow(2, S.filial) * (1 + st('honor')) * (window.ESTAC ? ESTAC.mult(S) : 1);
+const multG = () => bonusRep(S.rep) * Math.pow(RITMO.dobra, S.filial) * (1 + st('honor')) * (window.ESTAC ? ESTAC.mult(S) : 1);
 let semEv = false;
 const evK = k => !semEv && S.ev && S.ev.k === k;
 // 1.7 relógio do expediente (js/expediente.js): plantão a 70% e recesso; com o jogo fechado (semEv) não conta
@@ -70,7 +71,10 @@ const velJulBase = () => (S.vip > Date.now() ? 2 : 1) * (S.superG ? 1.5 : 1) * (
 const velJul = () => velJulBase() * (ativo(S.forum) ? 2 : 1) * (evK('plant') ? 3 : 1) * velExpJ();
 const ativo = u => Date.now() < u.ab.u;
 // a próxima obra de andar: a área de cima precisa da 4ª mesa e a Expedição precisa existir
-const podeObra = () => S.n < 8 && !S.obra && nAdv(S.set[S.n - 1].lvl) >= 4 && expAberta();
+const cheio = () => S.n >= areasMax(S.filial); // 2.3: já tem todos os andares liberados nesta cidade
+const cidadeDoAndar = n => { let f = 0; while (areasMax(f) <= n && f < 9) f++; return cidade(f).replace('Filial ', ''); };
+const podeFilial = () => S.n >= areasFilial(S.filial) && repGanho() >= 1;
+const podeObra = () => !cheio() && !S.obra && nAdv(S.set[S.n - 1].lvl) >= 4 && expAberta();
 const nomeAdv = () => (S.trat || 'Dr.') + ' ' + (S.adv || 'Advogado');
 
 // ---------- etiquetas que flutuam sobre o 3D ----------
@@ -92,8 +96,14 @@ function por(el, x, y, z, vis = true) {
 // As urgentes (classe 'urg': passo da história piscando, super cliente, andar pronto…) ficam, só que menores.
 const ETQ_PERTO = 2.6, ETQ_LONGE = 3.6;
 let etqA = -1;
+// 2.3: com a câmera longe, o que continua na tela (plaquinhas, botão de abrir andar, passo piscando e dica)
+// diminui junto com o prédio: tamanho ETQ_K vai de 1 (até 4 andares na altura da tela) a ETQ_MIN (11 ou mais)
+const ETQ_MIN = 0.72;
+let ETQ_K = 1;
 function etqZoom() {
   const andares = 2 * CAM.d * Math.tan(cam.fov * Math.PI / 360) / AND;
+  const k = Math.round(50 * Math.max(ETQ_MIN, Math.min(1, 1 - (andares - 4) * 0.04))) / 50;
+  if (k !== ETQ_K) { ETQ_K = k; $('app').style.setProperty('--k', k); OV.classList.toggle('mini', k < 1); }
   const a = Math.round(20 * Math.max(0, Math.min(1, (ETQ_LONGE - andares) / (ETQ_LONGE - ETQ_PERTO)))) / 20;
   if (a === etqA) return; etqA = a;
   OV.style.setProperty('--ea', a); OV.classList.toggle('longe', a < 0.5); OV.classList.toggle('sumiu', a === 0);
@@ -321,7 +331,7 @@ class Cliente {
         const i = Math.floor(Math.random() * S.n), m = 5 + Math.floor(Math.random() * (6 + 2 * st('capt'))) + (itRec('letr') ? 1 + Math.floor(Math.random() * 5) : 0);
         S.superCli = { i, m };
         pop('Super cliente! A próxima petição de ' + SETORES[i].n + ' vale ×' + m, 8.9, 3.0, 3.8, 'pop tap urg'); SOM.sino();
-      } else if (S.tut >= 3) ganhar(consulta(S.rec.lvl), 8.9, 2.2, 3.6);
+      } else if (S.tut >= 3) ganhar(consulta(S.rec.lvl), 8.9, 2.2, 3.6, 'consulta de cliente');
     } },
       { x: PORTA_X, z: 6.3 }, { x: PORTA_X, z: 7.9 }, ...(de ? [...de.volta.slice(0, -1), { ...de.volta[de.volta.length - 1], fn: () => { this.fim = true; de.fim(); } }]
         : [{ x: PORTA_X, z: esq ? CALC_VOLTA : CALC_IDA }, { x: x1, z: esq ? CALC_VOLTA : CALC_IDA, fn: () => { this.fim = true; } }])]);
@@ -495,7 +505,18 @@ function limparTudo() {
   OPER.forEach(o => o.remover()); OPER.length = 0;
   Object.keys(REC3D).forEach(k => { cena.remove(REC3D[k]); delete REC3D[k]; }); REC_P.forEach(p => p.remover()); REC_P.length = 0;
   Object.keys(STAR_P).forEach(k => { STAR_P[k].p.remover(); STAR_P[k].lb.remove(); delete STAR_P[k]; });
+  // 2.3: os clientes e o super cliente que estavam na tela ficam na cidade antiga (antes, continuavam
+  // andando e pagavam a consulta na filial nova, às vezes ainda pelo valor da cidade antiga)
+  CLI.forEach(c => c.remover()); CLI.length = 0;
+  if (typeof VISUAL !== 'undefined' && VISUAL.limparVip) VISUAL.limparVip();
+  POPS.forEach(o => o.el.remove()); POPS.length = 0;
   alturaAnt = -1;
+}
+// 2.3: contas que ficam só na memória e não podem passar de uma cidade para a outra: o valor da consulta
+// (ritmoC), o "faturando" do topo (média de 15 s), avisos e o relógio dos próximos clientes
+function zerarContas() {
+  ganhos = []; origem = null; ritmoC = maleta() / 7200;
+  autoRecN = 0; autoRecG = 0; avisoAte = 0; falaAte = 0; proxCliente = 2; proxSuper = 45;
 }
 
 // ---------- recepção que cresce: peças que aparecem no 3D conforme o nível e os itens ----------
@@ -557,20 +578,33 @@ function painelRecep() {
 
 // ---------- dinheiro ----------
 let ganhos = [];
-function ganhar(v, x, y, z) {
+// 2.3: de onde veio o dinheiro. Quando entra um valor grande perto do que havia no caixa (1/4 ou mais), a linha
+// pequena embaixo do dinheiro mostra o valor e a origem por 4 s, em vez do "faturando"
+let origem = null;
+function ganhar(v, x, y, z, de) {
+  if (de && v >= 0.25 * S.cash && v >= 1) origem = { t: '+' + R(v) + ' · ' + de, ate: Date.now() + 4000 };
   S.cash += v; S.life += v; S.lifeTot = (S.lifeTot || 0) + v; ganhos.push([Date.now(), v]);
   if (x !== undefined) pop('+' + R(v), x, y, z);
+}
+let explica = 0;
+const vezesFilial = (rep, fil) => bonusRep(rep) * Math.pow(RITMO.dobra, fil) * (1 + st('honor'));
+function explicarFilial() {
+  if (!explica || pausaRec()) return;
+  fala('Dr. Otávio: ' + R(explica) + ' da primeira sentença daqui! Não veio da cidade antiga: com as suas ' + fmtD(S.rep) + ' estrelas de reputação, cada petição desta filial vale ' + fmt(vezesFilial(S.rep, S.filial)) + '×.', 14000);
+  explica = 0;
 }
 function sentenca(v) {
   // depois do tutorial, às vezes (REC.ch para cada caso) a sentença pede uma decisão do jogador
   const x = S.tut >= 9 ? Math.random() : 1;
   if (x < 3 * REC.ch) return novaDecisao(x < REC.ch ? 'imp' : x < 2 * REC.ch ? 'ape' : 'pag', v);
   creditar(v, 'Sentença procedente!');
+  // 2.3: a primeira sentença de cada filial explica por que já vem alta
+  if (S.fil1) { delete S.fil1; explica = v; }
   if (S.tut <= 2 && S.tut >= 0 && S.tut < 3) { S.tut = 3; if (!window.HIST) fala('Sua primeira sentença! Os honorários caíram no cofre da recepção. Agora toque na sua sala e em “Melhorar”: a petição sai mais rápido e vale mais.', 9000); }
 }
 // honorários de uma sentença paga (ou de um recurso ganho): conta como sentença
-function creditar(v, t, cls = 'pop tap') {
-  ganhar(v, COFRE.x, COFRE.y + 0.8, COFRE.z);
+function creditar(v, t, cls = 'pop tap', de = 'sentença') {
+  ganhar(v, COFRE.x, COFRE.y + 0.8, COFRE.z, de);
   pop(t, 28.3, 4.6, 5, cls); SOM.martelo();
   FX.moedas(28.3, 3.4, 4.6, v);
   S.julgados++;
@@ -600,7 +634,7 @@ const REC_FILA = 5;
 let autoRecN = 0, autoRecG = 0, autoRecAviso = 0;
 function decisaoDireta(d) {
   const [, g] = aplicarRec(d, PADRAO[d.k]);
-  if (g > 0) ganhar(g);
+  if (g > 0) ganhar(g, undefined, 0, 0, 'acordo');
   autoRecN++; autoRecG += g; cacheP = '';
 }
 function avisoAutoRec() {
@@ -638,7 +672,7 @@ function aplicarRec(d, o) {
 function decidir(o, auto) {
   const d = DEC().shift(); if (!d) return;
   const [t, g] = aplicarRec(d, o);
-  if (g > 0) { ganhar(g, COFRE.x, COFRE.y + 0.8, COFRE.z); FX.moedas(28.3, 3.4, 4.6, g); }
+  if (g > 0) { ganhar(g, COFRE.x, COFRE.y + 0.8, COFRE.z, 'acordo'); FX.moedas(28.3, 3.4, 4.6, g); }
   pop(t + '!', 28.3, 4.6, 5, 'pop tap');
   if (auto) aviso('O coordenador do fórum decidiu: ' + t.charAt(0).toLowerCase() + t.slice(1) + '.', 3500);
   cacheP = ''; cartao();
@@ -658,7 +692,7 @@ function contarRec(r) {
 }
 function fimTrib(p) {
   const r = resolverRec(p);
-  if (r.f > 0) creditar(r.f * p.v, r.m, 'pop tap urg'); else { pop(r.m, 28.3, 4.6, 5, 'pop tap urg'); SOM.martelo(); }
+  if (r.f > 0) creditar(r.f * p.v, r.m, 'pop tap urg', p.k === 'cum' ? 'cumprimento de sentença' : 'recurso no tribunal'); else { pop(r.m, 28.3, 4.6, 5, 'pop tap urg'); SOM.martelo(); }
   contarRec(r);
   if (r.ok && marco('rec1')) fala('Dr. Otávio: recurso provido! Viu? Quando dá para recorrer, quase sempre vale a pena.', 8000);
   if (r.sup && marco('sup1')) {
@@ -708,9 +742,18 @@ function recOffline(segs) {
 const CARD = document.createElement('section');
 CARD.id = 'rcs'; CARD.hidden = true; CARD.setAttribute('aria-live', 'polite'); CARD.setAttribute('aria-label', 'Decisão do processo');
 $('app').appendChild(CARD);
+// 2.3: o X recolhe o cartão num botão pequeno, sem decidir nada; ele abre de novo com um toque ou com um processo novo
+let cardRec = null;
+CARD.addEventListener('click', e => {
+  if (e.target.closest('.fx')) { cardRec = new Set(DEC()); return cartao(); }
+  if (e.target.closest('.rcs-abre')) { cardRec = null; return cartao(); }
+});
 CARD.addEventListener('click', e => { const b = e.target.closest('button[data-o]'); if (b) { if (SOM.clique) SOM.clique(); decidir(b.dataset.o); } });
 function cartao() {
-  const d = DEC()[0]; CARD.hidden = !d; recSeg = -1; if (!d) return;
+  const d = DEC()[0]; CARD.hidden = !d; recSeg = -1; if (!d) { cardRec = null; return; }
+  if (cardRec && DEC().some(x => !cardRec.has(x))) cardRec = null;
+  CARD.classList.toggle('rec', !!cardRec);
+  if (cardRec) { const q = DEC().length; CARD.innerHTML = `<button type="button" class="rcs-abre">${ICO.balanca} ${q === 1 ? '1 decisão esperando' : q + ' decisões esperando'}</button><small class="rcs-a" hidden></small>`; return; }
   const N = nomesRec(d.a), v = d.v, n = DEC().length;
   const c = {
     imp: ['Sentença improcedente', `O juiz negou o pedido. Recorrer ${N.a2} ${N.t2} (${N.r2}): ${pctR(REC.p2)} de chance de receber ${R(REC.x2 * v)}, em cerca de 1 minuto.`,
@@ -722,7 +765,7 @@ function cartao() {
     pag: ['O réu não pagou', `Cumprimento de sentença: recebe ${R(REC.xCum * v)}, com a multa e os honorários, em cerca de 30 segundos (pequeno risco de o devedor não ter bens).`,
       [['cum', 'Cumprimento de sentença', 'sem custo'], ['aco', 'Acordo com desconto', R(REC.aco.pag * v) + ' agora']]]
   }[d.k];
-  CARD.innerHTML = `<div class="rcs-t"><b>${c[0]}</b><span>${esc(SETORES[d.a].n)} · ${R(v)}${n > 1 ? ' · mais ' + (n - 1) + ' na fila' : ''}</span></div><p>${c[1]}</p>`
+  CARD.innerHTML = `<button type="button" class="fx" aria-label="Recolher: decidir depois"></button><div class="rcs-t"><b>${c[0]}</b><span>${esc(SETORES[d.a].n)} · ${R(v)}${n > 1 ? ' · mais ' + (n - 1) + ' na fila' : ''}</span></div><p>${c[1]}</p>`
     + `<div class="rcs-b">${c[2].map((b, j) => `<button type="button" data-o="${b[0]}" class="${j ? 'hire' : 'up'}"><b>${b[1]}</b><small>${b[2]}</small></button>`).join('')}</div><small class="rcs-a"></small>`;
 }
 function pop(t, x, y, z, cls = 'pop') {
@@ -807,8 +850,8 @@ function tocarForum() {
 function alvoSel() {
   if (!sel) return null;
   if (sel.k === 'set') return { u: S.set[sel.i], c0: SETORES[sel.i].c, r: R_SET, hire: precoCoord(sel.i) };
-  if (sel.k === 'prot' && expAberta()) return { u: S.prot, c0: PROT.c, r: R_LOG, hire: PROT.hire };
-  if (sel.k === 'forum' && forumAberto()) return { u: S.forum, c0: FORUM.c, r: R_LOG, hire: FORUM.hire };
+  if (sel.k === 'prot' && expAberta()) return { u: S.prot, c0: PROT.c, r: R_LOG, hire: precoExp() };
+  if (sel.k === 'forum' && forumAberto()) return { u: S.forum, c0: FORUM.c, r: R_LOG, hire: precoFor() };
   if (sel.k === 'recep') return { u: S.rec, c0: RECEP_C, r: R_LOG, hire: Infinity };
   return null;
 }
@@ -851,7 +894,7 @@ function melhorar() {
     if (m1 > m0) {
       faixa('Mesa nova!', SETORES[i].n + ': ' + m1 + ' advogados');
       if (marco('mesa2')) fala('Seu primeiro colega chegou e ganhou mesa própria. Cada advogado novo traz uma mesa nova: nos níveis 10, 25 e 50 de cada área.', 8000);
-      if (m1 >= 4 && i === S.n - 1 && S.n < 8) {
+      if (m1 >= 4 && i === S.n - 1 && !cheio()) {
         if (!expAberta()) fala('A 4ª mesa chegou! Para construir o próximo andar falta a Expedição: leve a recepção ao nível ' + REC_EXP + '.', 9000);
         else if (marco('obra1')) fala('O andar está completo, com 4 mesas. Está na hora de subir: toque no telhado para começar a obra do próximo andar.', 9000);
       }
@@ -895,9 +938,9 @@ function poderTodos() {
 }
 const obraFrac = () => S.obra ? Math.max(0, Math.min(1, 1 - (S.obra.fim - Date.now()) / S.obra.total)) : 0;
 function abrirAndar() {
-  const d = SETORES[S.n]; if (!d || !podeObra() || S.cash < d.u) return;
-  S.cash -= d.u; S.cont.salas++;
-  const ms = OBRA_SEG[S.n] * 1000;
+  const d = SETORES[S.n]; if (!d || !podeObra() || S.cash < precoAndar(S.n)) return;
+  S.cash -= precoAndar(S.n); S.cont.salas++;
+  const ms = obraSeg(S.n, S.filial) * 1000;
   S.obra = { i: S.n, fim: Date.now() + ms, total: ms };
   obraAndar(S.n, 0); syncOperarios(); ajustar(); syncStars(); cacheP = ''; SOM.nivel();
   irPara(9, yA(S.n) + 1.5);
@@ -982,7 +1025,7 @@ function barrinha() {
   let nome, sub, u, c0, r, hire;
   if (sel.k === 'set') { const i = sel.i, L = S.set[i].lvl; u = S.set[i]; nome = SETORES[i].n; sub = `${ANDAR_NOME(i)} · nível ${L} · ${carreira(L).nome} · ${nAdv(L)} mesa${nAdv(L) > 1 ? 's' : ''} · ${R(valorEf(i, L))} a peça`; c0 = SETORES[i].c; r = R_SET; hire = precoCoord(i); }
   else if (sel.k === 'recep') { u = S.rec; nome = 'Recepção'; const pr = RECEP_MARCOS.find(m => m[0] > u.lvl); sub = `Nível ${u.lvl}` + (pr ? ` · ${pr[1]} no nível ${pr[0]}` : ` · consulta ${R(consulta(u.lvl))}`); c0 = RECEP_C; r = R_LOG; hire = Infinity; }
-  else { const P = sel.k === 'prot'; u = P ? S.prot : S.forum; nome = P ? 'Expedição' : 'Fórum'; sub = `Nível ${u.lvl} · leva ${R((P ? capP : capF)(u.lvl))}` + (!P && S.jul.length ? ` · ${S.jul.length} em julgamento` : ''); c0 = (P ? PROT : FORUM).c; r = R_LOG; hire = (P ? PROT : FORUM).hire; }
+  else { const P = sel.k === 'prot'; u = P ? S.prot : S.forum; nome = P ? 'Expedição' : 'Fórum'; sub = `Nível ${u.lvl} · leva ${R((P ? capP : capF)(u.lvl))}` + (!P && S.jul.length ? ` · ${S.jul.length} em julgamento` : ''); c0 = (P ? PROT : FORUM).c; r = R_LOG; hire = P ? precoExp() : precoFor(); }
   const n = qtd(c0, r, u.lvl), c = custoN(c0, r, u.lvl, n), now = Date.now();
   let extra = '';
   if (sel.k === 'recep') { const pode = RECEP_ITENS.some(x => !itRec(x.k) && S.cash >= x.c); extra = `<button class="hire${pode ? ' tem' : ''}" id="pMais"><small>Itens</small><b>${RECEP_ITENS.filter(x => itRec(x.k)).length}/${RECEP_ITENS.length}</b></button>`; }
@@ -998,7 +1041,7 @@ function requisitosObra() {
   return [
     [nAdv(cima.lvl) >= 4, `4ª mesa em ${SETORES[S.n - 1].n} (nível ${NIVEL_4MESA}; agora ${cima.lvl})`],
     [expAberta(), `Expedição aberta (recepção no nível ${REC_EXP}; agora ${S.rec.lvl})`],
-    [S.cash >= d.u, `${R(d.u)} para a obra`]
+    [S.cash >= precoAndar(i), `${R(precoAndar(i))} para a obra`]
   ];
 }
 function painel() {
@@ -1020,7 +1063,7 @@ function painel() {
       <div class="bt">${u.mgr ? '' : '<button class="act" id="pT"><small>Mandar trabalhar</small><b>Peticionar</b></button>'}${b.h}</div>`;
   } else if (sel.k === 'prot' || sel.k === 'forum') {
     const P = sel.k === 'prot', u = P ? S.prot : S.forum, cfg = P ? PROT : FORUM, L = u.lvl;
-    const b = botoes(u, cfg.c, R_LOG, cfg.hire, sel.k), L2 = L + b.n, cap = P ? capProt : capForum, pt = proxTrab(L);
+    const b = botoes(u, cfg.c, R_LOG, P ? precoExp() : precoFor(), sel.k), L2 = L + b.n, cap = P ? capProt : capForum, pt = proxTrab(L);
     h = `<div class="ph"><div><h2>${P ? 'Expedição' : 'Fórum'}</h2><span class="lv">Nível ${L}</span><p class="sb">${P ? 'Os estagiários recolhem as petições nas mesas de apoio de cada andar (de elevador) e trazem para a Expedição.' : 'Os correspondentes levam os processos ao fórum. O juiz julga e, quando sai a sentença, os honorários caem no cofre. De vez em quando a sentença é improcedente, o réu recorre ou não paga: aí você decide no cartão, e o caso pode subir aos tribunais (até a 3ª instância).'}</p></div><button class="x" id="pX">Fechar</button></div>
       <div class="st">${estat(P ? 'Estagiários' : 'Correspondentes', nTrab(L), pt ? '+1 no nível ' + pt : '')}${estat('Leva por viagem', R(cap(L)), '→ ' + R(cap(L2)))}${estat('Velocidade', NF2.format(velEf(L)) + ' m/s', '→ ' + NF2.format(velEf(L2)) + ' m/s')}${estat('Ritmo máximo', R(P ? ritmoProt() : ritmoForum()) + '/s', u.mgr ? 'automático' : 'só quando você toca')}${P ? '' : estat('Prazo de julgamento', seg(JUL_SEG / velJulBase()), S.vip > Date.now() || S.superG ? 'acelerado' : 'Passe VIP e Super Gerente aceleram') + estat('Em julgamento', R(S.jul.reduce((a, l) => a + l.v, 0)), S.jul.length + (S.jul.length === 1 ? ' processo' : ' processos')) + (S.trib && S.trib.length ? estat('Nos tribunais', R(S.trib.reduce((a, p) => a + p.v, 0)), S.trib.length + (S.trib.length === 1 ? ' processo' : ' processos') + ' em recurso') : '')}</div>
       <div class="bt">${u.mgr ? '' : `<button class="act" id="pT"><small>Mandar agora</small><b>${P ? 'Buscar petições' : 'Levar ao fórum'}</b></button>`}${b.h}${!P && S.jul.length ? `<button class="dia" id="dJ" ${S.diam < 2 ? 'disabled' : ''}><small>Sair todas as sentenças agora</small><b>2 diamantes</b></button>` : ''}${!P && S.trib && S.trib.length ? `<button class="dia" id="dR" ${S.diam < 2 ? 'disabled' : ''}><small>Julgar os recursos agora</small><b>2 diamantes</b></button>` : ''}</div>`;
@@ -1031,11 +1074,12 @@ function painel() {
       <div class="bt"><button class="act" id="pT"><small>Ajudar os pedreiros</small><b>Acelerar (−1s)</b></button><button class="dia" id="dO" ${S.diam < custoObraD() ? 'disabled' : ''}><small>Terminar a obra agora</small><b>${custoObraD()} diamante${custoObraD() > 1 ? 's' : ''}</b></button></div>`;
   } else if (sel.k === 'abrir') {
     const d = SETORES[S.n];
-    if (d) {
-      const req = requisitosObra(), ok = podeObra() && S.cash >= d.u;
-      h = `<div class="ph"><div><h2>${ANDAR_NOME(S.n)}: ${d.n}</h2><p class="sb">Cada andar novo é uma área do direito que rende bem mais que a de baixo. A primeira peça deste andar já vale ${R(d.b)}. Depois de pagar, a obra leva ${fmtT(OBRA_SEG[S.n])}.</p></div><button class="x" id="pX">Fechar</button></div>
+    if (d && cheio()) h = `<div class="ph"><div><h2>${ANDAR_NOME(S.n)}: ${d.n}</h2><p class="sb">Nesta cidade o prédio vai até o ${ANDAR_NOME(areasMax(S.filial) - 1)}. O ${ANDAR_NOME(S.n)} é liberado na filial ${cidadeDoAndar(S.n)}.</p></div><button class="x" id="pX">Fechar</button></div><div class="bt"><button class="up" id="fil"><small>Próximo passo</small><b>Ver filiais</b></button></div>`;
+    else if (d) {
+      const req = requisitosObra(), ok = podeObra() && S.cash >= precoAndar(S.n);
+      h = `<div class="ph"><div><h2>${ANDAR_NOME(S.n)}: ${d.n}</h2><p class="sb">Cada andar novo é uma área do direito que rende bem mais que a de baixo. A primeira peça deste andar já vale ${R(d.b)}. Depois de pagar, a obra leva ${fmtT(obraSeg(S.n, S.filial))}.</p></div><button class="x" id="pX">Fechar</button></div>
         <ul class="req">${req.map(([f, t]) => `<li class="${f ? 'ok' : ''}">${f ? '✓' : '🔒'} ${t}</li>`).join('')}</ul>
-        <div class="bt"><button class="up" id="pA" ${ok ? '' : 'disabled'}><small>Começar a obra do andar</small><b>${R(d.u)}</b></button></div>`;
+        <div class="bt"><button class="up" id="pA" ${ok ? '' : 'disabled'}><small>Começar a obra do andar</small><b>${R(precoAndar(S.n))}</b></button></div>`;
     } else h = `<div class="ph"><div><h2>Prédio completo</h2><p class="sb">Os 7 andares estão prontos. Agora dá para abrir uma filial em outra cidade e crescer ainda mais.</p></div><button class="x" id="pX">Fechar</button></div><div class="bt"><button class="up" id="fil"><small>Próximo passo</small><b>Ver filiais</b></button></div>`;
   } else if (sel.k === 'auto') {
     h = `<div class="ph"><div><h2>Automação do escritório</h2><p class="sb">Melhorias permanentes, pagas com honorários. Com elas, o escritório anda sozinho e o toque vira só um extra.</p></div><button class="x" id="pX">Fechar</button></div>
@@ -1053,11 +1097,11 @@ function painel() {
     h = `<div class="ph"><div><h2>Super Gerentes</h2><p class="sb">Gerentes de elite, pagos com diamantes. Ficam na cobertura do prédio, melhoram uma parte do escritório para sempre e continuam com você nas filiais. Vão até o nível ${STAR_MAX}. Você tem <b>💎 ${fmtD(S.diam)}</b>.</p><p class="sb">${COMO_DIAM}</p></div><button class="x" id="pX">Fechar</button></div>
       <div class="loja">${STARS.map(s => { const n = st(s.k), c = custoStar(s, n); return `<div class="item"><h3>${s.nome}</h3><p class="cargo">★ ${s.cargo}${n ? ' · nível ' + n : ''}</p><p>${n ? 'Agora: ' + s.d(n) : s.d(1)}</p>${n && n < STAR_MAX ? `<p class="preco">Próximo: ${s.d(n + 1)}</p>` : ''}${n >= STAR_MAX ? '<button class="hire" disabled>Nível máximo</button>' : `<button class="${n ? 'up' : 'dia'}" id="s_${s.k}" ${S.diam < c ? 'disabled' : ''}><small>${n ? 'Subir para o nível ' + (n + 1) : 'Contratar'}</small><b>💎 ${fmt(c)}</b></button>`}</div>`; }).join('')}</div>`;
   } else if (sel.k === 'filial') {
-    const g = repGanho(), pode = S.n >= 4 && g >= 1, depois = (1 + 0.1 * (S.rep + g)) * Math.pow(2, S.filial + 1) * (1 + st('honor'));
-    h = `<div class="ph"><div><h2>Filiais</h2><p class="sb">Abra uma filial em outra cidade: o prédio recomeça do térreo, mas tudo passa a render muito mais, para sempre.</p></div><button class="x" id="pX">Fechar</button></div>
-      <div class="st">${estat('Você está em', cidade(S.filial).replace('Filial ', ''), S.filial ? 'filial nº ' + S.filial : 'sede')}${estat('Reputação', S.rep + ' ★', '+10% cada estrela')}${estat('Bônus de agora', '×' + fmt(multG()), 'em tudo que fatura')}${estat('Ao abrir a filial', '+' + g + ' ★', 'bônus vira ×' + fmt(depois))}</div>
+    const g = repGanho(), pode = podeFilial(), falta = areasFilial(S.filial), depois = vezesFilial(S.rep + g, S.filial + 1);
+    h = `<div class="ph"><div><h2>Filiais</h2><p class="sb">Abra uma filial em outra cidade: o prédio recomeça do térreo, as petições valem mais e cabem mais andares. Os preços também sobem.</p></div><button class="x" id="pX">Fechar</button></div>
+      <div class="st">${estat('Você está em', cidade(S.filial).replace('Filial ', ''), S.filial ? 'filial nº ' + S.filial : 'sede')}${estat('Reputação', S.rep + ' ★', 'bônus de +' + Math.round((bonusRep(S.rep) - 1) * 100) + '%')}${estat('Bônus de agora', '×' + fmt(multG()), 'em tudo que fatura')}${estat('Ao abrir a filial', '+' + g + ' ★', 'bônus vira ×' + fmt(depois))}</div>
       <p class="nt">Você <b>mantém</b>: diamantes, Super Gerentes, Passe VIP e reputação. <b>Recomeça</b>: dinheiro, andares, níveis, coordenadores e automações. Cada estrela vem do que você faturou nesta cidade (${R(S.life)}).</p>
-      <div class="bt"><button class="up" id="fA" ${pode ? '' : 'disabled'}><small>${pode ? 'Abrir filial em' : S.n < 4 ? 'Precisa ter 4 áreas (até o 3º andar)' : 'Precisa faturar ' + R(1e6) + ' nesta cidade'}</small><b>${cidade(S.filial + 1).replace('Filial ', '')}</b></button></div>`;
+      <div class="bt"><button class="up" id="fA" ${pode ? '' : 'disabled'}><small>${pode ? 'Abrir filial em' : S.n < falta ? `Precisa construir até o ${ANDAR_NOME(falta - 1)}` : 'Precisa faturar ' + R(1e6) + ' nesta cidade'}</small><b>${cidade(S.filial + 1).replace('Filial ', '')}</b></button></div>`;
   } else if (sel.k === 'recep') h = painelRecep();
   else if (sel.k === 'missoes') h = painelMissoes();
   else if (sel.k === 'hist' && window.HIST) h = HIST.painel();
@@ -1078,7 +1122,7 @@ function passoTut() {
     case 3: return ['Toque na sua sala e em “Melhorar”: a petição sai mais rápido e vale mais.', () => { irJuizado(); selecionar({ k: 'set', i: 0 }); }, CHIPS[0]];
     case 4: return ['Agora melhore a recepção até o nível ' + REC_FORUM + ': chega o seu primeiro correspondente (nível ' + S.rec.lvl + ' de ' + REC_FORUM + ').', () => { irRec(); selecionar({ k: 'recep' }); }, CHIP_REC];
     case 5: return ['Junte ' + R(precoCoord(0)) + ' e contrate um coordenador para o Juizado: ele faz você peticionar sozinho.', () => { irJuizado(); selecionar({ k: 'set', i: 0 }); }, CHIPS[0]];
-    case 6: return ['Por fim, contrate um coordenador para o fórum (' + R(FORUM.hire) + '): o correspondente passa a ir sozinho, até com o jogo fechado.', () => { irForum(); selecionar({ k: 'forum' }); }, CHIP_FOR];
+    case 6: return ['Por fim, contrate um coordenador para o fórum (' + R(precoFor()) + '): o correspondente passa a ir sozinho, até com o jogo fechado.', () => { irForum(); selecionar({ k: 'forum' }); }, CHIP_FOR];
   }
   return null;
 }
@@ -1095,8 +1139,8 @@ function avancarTut() {
 function proximosPassos() {
   const p = [];
   if (!expAberta()) p.push(`melhorar a recepção até a Expedição (nível ${REC_EXP})`);
-  if (S.n < 8 && nAdv(S.set[S.n - 1].lvl) < 4) p.push(`chegar à 4ª mesa de ${SETORES[S.n - 1].n} (nível ${NIVEL_4MESA})`);
-  if (S.n < 8) p.push(`construir o ${ANDAR_NOME(S.n)}`);
+  if (!cheio() && nAdv(S.set[S.n - 1].lvl) < 4) p.push(`chegar à 4ª mesa de ${SETORES[S.n - 1].n} (nível ${NIVEL_4MESA})`);
+  if (!cheio()) p.push(`construir o ${ANDAR_NOME(S.n)}`);
   return p.length ? 'Próximos passos: ' + p.join(', ').replace(/, ([^,]*)$/, ' e $1') + '.' : 'O prédio está completo: agora é crescer com as filiais.';
 }
 // abertura: o mentor se apresenta e o jogador escolhe os nomes
@@ -1124,21 +1168,47 @@ function aplicarNomes() {
 }
 
 // ---------- dicas ----------
+// 2.3: toda mensagem do balão tem X. Cada situação tem uma chave; fechada, só volta quando a situação acabar e
+// acontecer de novo (com pelo menos DICA_PAUSA de sossego) ou depois de DICA_VOLTA. As outras continuam aparecendo.
+const DICA_PAUSA = 120000, DICA_VOLTA = 600000, FECHADAS = {};
+function vale(k, on) {
+  const f = FECHADAS[k];
+  if (!on) { if (f) f.fim = 1; return false; }
+  if (!f) return true;
+  const t = Date.now() - f.t;
+  if (t < DICA_VOLTA && !(f.fim && t >= DICA_PAUSA)) return false;
+  delete FECHADAS[k]; return true;
+}
+// os passos do tutorial (capítulos 1 a 4) não somem de vez: fechados, viram o botão pequeno "Ver o passo"
+let passoFechado = '';
+// depois do X, 5 s de tela livre antes da próxima dica (para ver que fechou e não fechar duas sem querer)
+let dicaLivre = 0;
+function fecharDica() {
+  const k = $('tip')._k; if (!k) return;
+  if (k === 'aviso') avisoAte = 0; else if (k === 'fala') falaAte = 0; else FECHADAS[k] = { t: Date.now(), fim: 0 };
+  dicaLivre = Date.now() + 5000;
+  hud();
+}
 function dica() {
-  if (Date.now() < avisoAte) return [avisoTxt];
-  if (Date.now() < falaAte) return [falaTxt, null, true];
-  if (window.HIST) { const p = HIST.passo(true); if (p) return p; }
-  else if (S.tut < 9) { const p = passoTut(); if (p) return ['Passo ' + (S.tut + 1) + ' de ' + TUT_TOTAL + ' · ' + p[0], p[1], true]; }
-  if (forumAberto() && !S.forum.mgr && COR.some(c => c.tem()) && COR.every(e => e.st === 'casa')) return [expAberta() ? 'Os processos chegaram na Expedição. Toque no fórum para o correspondente protocolar.' : 'Petição pronta na mesa de apoio! Toque no fórum para o correspondente levar.', () => { irForum(); tocarForum(); }];
-  if (expAberta() && !S.prot.mgr && proxSala(0) >= 0 && EST.every(e => e.st === 'casa')) return ['Petição pronta nas mesas de apoio! Toque na Expedição para o estagiário buscar.', () => { irPara(3, 2.5); tocarProt(); }];
-  if (expAberta() && S.prot.mgr === false && S.cash >= PROT.hire) return ['Contrate um coordenador para a Expedição: os estagiários passam a buscar sozinhos.', () => { irPara(3, 2.5); selecionar({ k: 'prot' }); }];
-  if (S.obra) return ['O ' + ANDAR_NOME(S.obra.i) + ' está em obra (falta ' + relogio((S.obra.fim - Date.now()) / 1000) + '). Toque na obra para acelerar.', () => { irPara(9, yA(S.obra.i) + 1.5); selecionar({ k: 'abrir' }); }];
-  if (podeObra() && S.cash >= SETORES[S.n].u) return ['Dá para começar a obra do ' + ANDAR_NOME(S.n) + '!', () => { irPara(9, yA(S.n) + 1.5); selecionar({ k: 'abrir' }); }];
-  for (let i = 0; i < S.n; i++) if (!S.set[i].mgr && S.cash >= precoCoord(i)) return ['Já dá para contratar um coordenador para ' + SETORES[i].n + '.', () => { irPara(i ? 9 : 12, yA(i) + 2); selecionar({ k: 'set', i }); }];
+  if (Date.now() < avisoAte) return [avisoTxt, null, false, 'aviso'];
+  if (Date.now() < falaAte) return [falaTxt, null, true, 'fala'];
+  const l = [], sit = (k, on, f) => { if (vale(k, on)) l.push([...f(), k]); };
+  passoFechado = '';
+  const pu = window.HIST ? HIST.passo(true) : S.tut < 9 ? (p => p && ['Passo ' + (S.tut + 1) + ' de ' + TUT_TOTAL + ' · ' + p[0], p[1], true, 't' + S.tut])(passoTut()) : null;
+  if (pu) { if (vale(pu[3], true)) return pu; passoFechado = pu[3]; }
+  // no tutorial (capítulos 1 a 4), o passo fechado fica à mão num botão pequeno, e nenhuma outra dica toma o lugar dele
+  if (passoFechado) { const k = passoFechado; return ['Ver o passo', () => { delete FECHADAS[k]; hud(); }, true, 'ver']; }
+  sit('forum', forumAberto() && !S.forum.mgr && COR.some(c => c.tem()) && COR.every(e => e.st === 'casa'), () => [expAberta() ? 'Os processos chegaram na Expedição. Toque no fórum para o correspondente protocolar.' : 'Petição pronta na mesa de apoio! Toque no fórum para o correspondente levar.', () => { irForum(); tocarForum(); }, false]);
+  sit('exp', expAberta() && !S.prot.mgr && proxSala(0) >= 0 && EST.every(e => e.st === 'casa'), () => ['Petição pronta nas mesas de apoio! Toque na Expedição para o estagiário buscar.', () => { irPara(3, 2.5); tocarProt(); }, false]);
+  sit('coordExp', expAberta() && S.prot.mgr === false && S.cash >= precoExp(), () => ['Contrate um coordenador para a Expedição: os estagiários passam a buscar sozinhos.', () => { irPara(3, 2.5); selecionar({ k: 'prot' }); }, false]);
+  sit('obra' + (S.obra ? S.obra.i : ''), !!S.obra, () => ['O ' + ANDAR_NOME(S.obra.i) + ' está em obra (falta ' + relogio((S.obra.fim - Date.now()) / 1000) + '). Toque na obra para acelerar.', () => { irPara(9, yA(S.obra.i) + 1.5); selecionar({ k: 'abrir' }); }, false]);
+  sit('abrir' + S.n, podeObra() && S.cash >= precoAndar(S.n), () => ['Dá para começar a obra do ' + ANDAR_NOME(S.n) + '!', () => { irPara(9, yA(S.n) + 1.5); selecionar({ k: 'abrir' }); }, false]);
+  for (let i = 0; i < S.n; i++) sit('coord' + i, !S.set[i].mgr && S.cash >= precoCoord(i), () => ['Já dá para contratar um coordenador para ' + SETORES[i].n + '.', () => { irPara(i ? 9 : 12, yA(i) + 2); selecionar({ k: 'set', i }); }, false]);
   const salas = S.set.slice(0, S.n).reduce((a, u) => a + u.pile, 0);
-  if (expAberta() && S.prot.mgr && salas > capP(S.prot.lvl) * nTrab(S.prot.lvl) * 3) return ['Gargalo na Expedição: petições paradas nas mesas de apoio. Melhore a Expedição.', () => { irPara(3, 2.5); selecionar({ k: 'prot' }); }];
-  if (forumAberto() && S.forum.mgr && (expAberta() ? S.exp : S.set[0].pile) > capF(S.forum.lvl) * nTrab(S.forum.lvl) * 3) return ['Gargalo no fórum: processos parados. Melhore o fórum.', () => { irForum(); selecionar({ k: 'forum' }); }];
-  if (window.HIST) { const p = HIST.passo(false); if (p) return p; }
+  sit('gargExp', expAberta() && S.prot.mgr && salas > capP(S.prot.lvl) * nTrab(S.prot.lvl) * 3, () => ['Gargalo na Expedição: petições paradas nas mesas de apoio. Melhore a Expedição.', () => { irPara(3, 2.5); selecionar({ k: 'prot' }); }, false]);
+  sit('gargFor', forumAberto() && S.forum.mgr && (expAberta() ? S.exp : S.set[0].pile) > capF(S.forum.lvl) * nTrab(S.forum.lvl) * 3, () => ['Gargalo no fórum: processos parados. Melhore o fórum.', () => { irForum(); selecionar({ k: 'forum' }); }, false]);
+  const ph = window.HIST ? HIST.passo(false) : null, phOk = ph && vale(ph[3], true);
+  if (Date.now() >= dicaLivre) { if (l.length) return l[0]; if (phOk) return ph; }
   return [''];
 }
 
@@ -1159,7 +1229,7 @@ function auraEvento() {
 }
 function comecarEvento(k) {
   const ops = EVENTOS.filter(e => e.k !== S.ev.ult && !(e.k === 'plant' && window.EXPD && EXPD.recesso())), e = k ? EVENTOS.find(x => x.k === k) : sorte(ops);
-  S.ev.k = e.k; S.ev.rest = EV_SEG; S.ev.ult = e.k;
+  S.ev.k = e.k; S.ev.rest = EV_SEG; S.ev.ult = e.k; evFechado = false;
   S.ev.i = e.k === 'inss' ? (S.n > 3 ? 3 : S.n - 1) : -1;
   auraEvento();
   const b = $('evb'); b.classList.remove('novo'); void b.offsetWidth; b.classList.add('novo');
@@ -1205,7 +1275,7 @@ const MIS = {
   scli: { t: n => n === 1 ? 'Atenda 1 super cliente' : `Atenda ${n} super clientes`, s: 'Conta quando a petição do super cliente fica pronta.', a: [1, 2, 5] },
   coord: { t: () => 'Contrate um coordenador', a: [1, 1, 1], ok: faltaCoord },
   fat: { t: n => 'Fature ' + R(n), a: [300, 900, 2400], x: ritmoJogo, ok: () => S.forum.mgr && (!expAberta() || S.prot.mgr) },
-  sala: { t: () => 'Comece a obra de um andar novo', s: 'Conta quando a obra começa.', a: [1, 1, 1], ok: () => podeObra() && SETORES[S.n].u <= maleta() },
+  sala: { t: () => 'Comece a obra de um andar novo', s: 'Conta quando a obra começa.', a: [1, 1, 1], ok: () => podeObra() && precoAndar(S.n) <= maleta() },
   ev: { t: () => 'Aproveite um evento até o fim', s: 'Fique no jogo até o relógio do evento acabar.', a: [1, 1, 1] },
   // 1.7: conta em S.cont.plant (js/expediente.js), quando o relógio passa das 8h depois de um plantão com o jogo aberto
   plant: { t: () => 'Atravesse um plantão', s: 'Fique no jogo das 18h às 8h do relógio do topo (cerca de 5 minutos).', a: [1, 1, 1] }
@@ -1300,8 +1370,9 @@ const CHIPS = SETORES.map((d, i) => { const e = etq('chip', '', 'button'); e.inn
 // 2.2: botão "Abrir Nº andar", em cima do telhado. É a única etiqueta que não some com o zoom afastado (classe 'abre').
 const CHIP_OBRA = etq('chip lock', '', 'button'); CHIP_OBRA.classList.add('abre');
 CHIP_OBRA.inn.onclick = () => { if (S.obra) acelerar(); else if (abreAlto) irPara(9, yA(TOPO) + 0.5); selecionar({ k: 'abrir' }); };
-const MED = { bw: 0, bh: 0, hud: $('hud').offsetHeight, k: '' }; let abreAlto = false;
-new ResizeObserver(() => { MED.hud = $('hud').offsetHeight; }).observe($('hud'));
+const MED = { bw: 0, bh: 0, hud: 0, cx: Infinity, cy: 0, k: '' }; let abreAlto = false;
+const medir = () => { MED.hud = $('hud').offsetHeight; const c = document.querySelector('.cams'), b = c.getBoundingClientRect(), solto = getComputedStyle(c).position === 'fixed'; MED.cx = solto ? b.left : Infinity; MED.cy = solto ? b.bottom : 0; };
+medir(); new ResizeObserver(medir).observe($('hud')); new ResizeObserver(medir).observe(document.querySelector('.cams'));
 // Fica sempre inteiro dentro da tela. Com o telhado fora da tela (câmera lá embaixo), só aparece,
 // preso no alto, quando já dá para começar a obra; aí o toque também leva a câmera até o telhado.
 function porAbrir(pronto) {
@@ -1312,16 +1383,16 @@ function porAbrir(pronto) {
   abreAlto = vis && alto;
   if (vis !== CHIP_OBRA._v) { CHIP_OBRA.style.display = vis ? '' : 'none'; CHIP_OBRA._v = vis; }
   if (!vis) return;
-  const k = CHIP_OBRA.inn._h + W + 'x' + H; if (k !== MED.k) { MED.k = k; MED.bw = CHIP_OBRA.inn.offsetWidth; MED.bh = CHIP_OBRA.inn.offsetHeight; }
+  const k = CHIP_OBRA.inn._h + W + 'x' + H + ETQ_K; if (k !== MED.k) { MED.k = k; MED.bw = CHIP_OBRA.inn.offsetWidth; MED.bh = CHIP_OBRA.inn.offsetHeight; }
   let min = 8, max = dir, topo = MED.hud + 6;
   // perto do alto da tela, desvia da pílula do evento (à esquerda) e da do impulso (no meio)
   const im = document.querySelector('.hist-imp'), ev = $('evb');
   if (im && !im.hidden) topo += im.offsetHeight + 4;
   if (!ev.hidden && y - MED.bh < MED.hud + ev.offsetHeight + 12) min = ev.offsetWidth + 16;
   // preso no alto, fica à direita da coluna das plaquinhas dos andares
-  if (alto && etqA < 1) min = Math.max(min, Math.max(8, tela(0.35, teto, 7.15)[0]) + (W >= 1000 && H >= 600 ? 200 : 170));
+  if (alto && etqA < 1) min = Math.max(min, ...PLACAS.map(p => p._v ? p._x + p._w + 8 : 0));
   // de longe, não encosta na plaquinha do Fórum
-  if (etqA < 1) { const [fx, fy] = tela(28.3, 8.6, 4.6); if (Math.abs(fy - (y - MED.bh / 2)) < MED.bh && fx > x) max = Math.min(dir, fx - 36); }
+  if (etqA < 1) { const [fx, fy] = tela(28.3, 8.6, 4.6); if (Math.abs(fy - (y - MED.bh / 2)) < MED.bh && fx > x) max = Math.min(dir, fx - 6); }
   const px = Math.max(min + MED.bw / 2, Math.min(max - MED.bw / 2, x)), py = Math.max(topo + MED.bh, y);
   CHIP_OBRA.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`;
 }
@@ -1337,12 +1408,15 @@ const PL_EXP = etq('pl');
 // fica só uma plaquinha pequena na lateral do andar ("2º · Trabalhista"), sem receber toque. De perto, ela some.
 const PLACAS = SETORES.map(() => etq('placa')), PLACA_FOR = etq('placa');
 PLACAS.forEach(p => p.classList.add('placa')); PLACA_FOR.classList.add('placa');
-// na lateral esquerda do andar; se a lateral sair da tela, a plaquinha fica presa na borda (a 8 px)
+// largura da etiqueta, medida só quando o texto, o tamanho ou a tela mudam
+function larg(el) { const k = el.inn._t + '|' + ETQ_K + '|' + W + 'x' + H; if (el._k !== k) { const w = el.inn.offsetWidth; if (!w) return el._w || 0; el._k = k; el._w = w; } return el._w; }
+// 2.3: do lado de fora do prédio, encostada na lateral esquerda do andar (antes ficava por cima do prédio);
+// se não couber ali, fica presa na borda da tela (a 8 px)
 function porPlaca(el, y) {
   V.set(17.5, y, 7.15).project(cam); const dir = V.x;            // lado direito do prédio
   V.set(0.35, y, 7.15).project(cam);                             // lado esquerdo, onde fica a plaquinha
-  const xp = Math.max(8, (V.x + 1) / 2 * W);
-  const vis = V.z < 1 && Math.abs(V.y) < 1.1 && dir > -0.9 && xp < W * 0.6;
+  const xl = (V.x + 1) / 2 * W, w = larg(el), xp = Math.max(8, xl - w - 4); el._x = xp;
+  const vis = V.z < 1 && Math.abs(V.y) < 1.1 && dir > -0.9 && xl < W;
   if (vis !== el._v) { el.style.display = vis ? '' : 'none'; el._v = vis; }
   if (vis) el.style.transform = `translate(${xp.toFixed(1)}px,${((1 - V.y) / 2 * H).toFixed(1)}px)`;
 }
@@ -1353,7 +1427,11 @@ function placas() {
     const p = PLACAS[i];
     if (ver && i < S.n) { txt(p.inn, nomePlaca(i)); porPlaca(p, yA(i) + AND * 0.62); } else por(p, 0, 0, 0, false);
   }
-  if (ver) { txt(PLACA_FOR.inn, 'Fórum'); por(PLACA_FOR, 28.3, 8.6, 4.6); } else por(PLACA_FOR, 0, 0, 0, false);
+  if (ver) {
+    txt(PLACA_FOR.inn, 'Fórum'); por(PLACA_FOR, 28.3, 8.6, 4.6);
+    // perto da borda direita, não fica embaixo dos botões da câmera
+    if (PLACA_FOR._v) { const x = (V.x + 1) / 2 * W, y = (1 - V.y) / 2 * H, m = MED.cx - larg(PLACA_FOR) - 4; if (x > m && x < W && y < MED.cy + 18) PLACA_FOR.style.transform = `translate(${m.toFixed(1)}px,${y.toFixed(1)}px)`; PLACA_FOR._px = Math.min(x, m); PLACA_FOR._py = y; larg(PLACA_FOR); }
+  } else por(PLACA_FOR, 0, 0, 0, false);
 }
 function etiquetas() {
   placas();
@@ -1376,10 +1454,13 @@ function etiquetas() {
   // obra / próximo andar
   if (S.obra) por(CHIP_OBRA, 0, 0, 0, false); // obra em andamento: sem etiqueta (pedido de 21/12/2026); o tempo fica no balão de cima
   else if (S.n < 8) {
-    const pode = podeObra(), din = pode && S.cash >= SETORES[S.n].u;
-    const nome = 'Abrir ' + ANDAR_NOME(S.n), preco = R(SETORES[S.n].u);
-    htm(CHIP_OBRA.inn, din ? `<b>${abreAlto ? '↑' : '+'} ${nome}</b><span>Começar a obra por ${preco}</span>`
-      : pode ? `<b>+ ${nome}</b><span>Custa ${preco} · faltam ${R(SETORES[S.n].u - S.cash)}</span>`
+    const pode = podeObra(), din = pode && S.cash >= precoAndar(S.n);
+    const nome = 'Abrir ' + ANDAR_NOME(S.n), preco = R(precoAndar(S.n)), lim = cheio();
+    // 2.3: de longe, o texto é curto; o toque abre a janela com tudo o que falta
+    if (lim) htm(CHIP_OBRA.inn, ETQ_K < 0.94 ? `<b>🔒 ${ANDAR_NOME(S.n)}</b>` : `<b>🔒 ${ANDAR_NOME(S.n)}</b><span>Liberado na filial ${cidadeDoAndar(S.n)}</span>`);
+    else if (ETQ_K < 0.94) htm(CHIP_OBRA.inn, din ? `<b>${abreAlto ? '↑' : '+'} ${nome}</b><span>${preco}</span>` : pode ? `<b>+ ${ANDAR_NOME(S.n)}</b><span>faltam ${R(precoAndar(S.n) - S.cash)}</span>` : `<b>🔒 ${ANDAR_NOME(S.n)}</b>`);
+    else htm(CHIP_OBRA.inn, din ? `<b>${abreAlto ? '↑' : '+'} ${nome}</b><span>Começar a obra por ${preco}</span>`
+      : pode ? `<b>+ ${nome}</b><span>Custa ${preco} · faltam ${R(precoAndar(S.n) - S.cash)}</span>`
       : `<b>🔒 ${nome}</b><span>Falta: ${nAdv(S.set[S.n - 1].lvl) < 4 ? '4ª mesa em ' + SETORES[S.n - 1].n + ' (nível ' + NIVEL_4MESA + ')' : 'Expedição (recepção no nível ' + REC_EXP + ')'}</span>`);
     const cl = 'chip lock' + (din ? ' pode' : ''); if (CHIP_OBRA.inn.className !== cl) CHIP_OBRA.inn.className = cl;
     porAbrir(din);
@@ -1410,6 +1491,9 @@ function etiquetas() {
   const cs = [...COORD.set.map((c, i) => [c, S.set[i]]), [COORD.prot, S.prot], [COORD.forum, S.forum]];
   cs.forEach(([c, u]) => { if (!c) return; if (ativo(u)) { txt(c.lb.inn, '2× · ' + Math.ceil((u.ab.u - Date.now()) / 1000) + 's'); por(c.lb, c.x, c.y + 2.1, c.z); } else por(c.lb, 0, 0, 0, false); });
   POPS.forEach(o => por(o.el, o.x, o.y, o.z));
+  // 2.3: de longe, a etiqueta do passo da história (piscando) fica embaixo do prédio, na calçada. Antes ficava na
+  // frente do térreo, embolada com as plaquinhas dos andares (era a "Expedição · Nível 61" da tela do Dr. Jeferson)
+  if (ETQ_K < 1) [[CHIP_EXP, 2.25], [CHIP_REC, 7.75], [CHIPS[0], 14.5], [CHIP_FOR, 28.3]].forEach(([c, x]) => { if (c._u) { por(c, x, 0, 7.2); c._px = (V.x + 1) / 2 * W; } });
 }
 
 // ---------- câmera: o prédio de frente; arrastar sobe e desce, pinça aproxima ----------
@@ -1528,8 +1612,8 @@ function acao(e) {
     }
     return;
   }
-  if (id === 'lH') { if (S.diam >= 10) { S.diam -= 10; ganhar(maleta(), COFRE.x, COFRE.y + 0.8, COFRE.z); FX.moedas(7.75, 3, 5, maleta()); cacheP = ''; } return; }
-  if (id === 'fA') { const g = repGanho(); if (S.n < 4 || g < 1) return; return janela('Abrir filial em ' + cidade(S.filial + 1).replace('Filial ', '') + '?', `<p>Você ganha <b>${g} estrelas de reputação</b> e a cidade nova dobra tudo. O dinheiro, os andares, os níveis, os coordenadores e as automações recomeçam do zero. Diamantes, Super Gerentes e Passe VIP continuam.</p><p>Promoções, níveis de 10 em 10, novidades da recepção e andares prontos só dão diamantes de novo quando passarem do seu recorde.</p>`, [['Agora não', 'no'], ['Abrir a filial', 'ok', abrirFilial]]); }
+  if (id === 'lH') { if (S.diam >= 10) { S.diam -= 10; ganhar(maleta(), COFRE.x, COFRE.y + 0.8, COFRE.z, 'maleta da Loja'); FX.moedas(7.75, 3, 5, maleta()); cacheP = ''; } return; }
+  if (id === 'fA') { const g = repGanho(); if (!podeFilial()) return; return janela('Abrir filial em ' + cidade(S.filial + 1).replace('Filial ', '') + '?', `<p>Você ganha <b>${g} estrelas de reputação</b> para o escritório todo. O dinheiro, os andares, os níveis, os coordenadores e as automações recomeçam do zero, e os processos em andamento ficam na cidade antiga. Diamantes, Super Gerentes e Passe VIP continuam.</p><p>Com as estrelas, cada petição da filial vai valer <b>${fmt(vezesFilial(S.rep + g, S.filial + 1))}×</b>. Em troca, salas, coordenadores e obras custam ${RITMO.preco}× mais que na cidade anterior, e o prédio vai até o ${ANDAR_NOME(areasMax(S.filial + 1) - 1)}.</p><p>Promoções, níveis de 10 em 10, novidades da recepção e andares prontos só dão diamantes de novo quando passarem do seu recorde.</p>`, [['Agora não', 'no'], ['Abrir a filial', 'ok', abrirFilial]]); }
   if (id.startsWith('ri_')) { const x = RECEP_ITENS.find(y => 'ri_' + y.k === id); if (x && !itRec(x.k) && S.cash >= x.c) { S.cash -= x.c; S.rec.itens[x.k] = 1; syncRecepcao(true); SOM.fanfarra(); aviso(x.n + ' instalado! ' + x.d, 4000); cacheP = ''; } return; }
   if (id.startsWith('a_')) { const a = AUTO.find(x => 'a_' + x.k === id); if (a && !S.auto[a.k] && S.cash >= a.c) { S.cash -= a.c; S.auto[a.k] = true; SOM.fanfarra(); faixa('Automação instalada!', a.n); if (a.k === 'rob') for (let i = 0; i < S.n; i++) S.set[i].mgr = true; syncCoord(); cacheP = ''; } return; }
   if (id === 'dO') { const c = custoObraD(); if (S.obra && S.diam >= c) { S.diam -= c; S.obra.fim = Date.now(); } return; }
@@ -1547,26 +1631,33 @@ function acao(e) {
   if (id === 'zM') return zoom(0.8);
   if (id === 'zm') return zoom(1.25);
   if (id === 'reset') return janela('Recomeçar do zero?', '<p>Todo o progresso deste navegador será apagado (inclusive diamantes e Super Gerentes) e você volta para o escritório recém-aberto.</p>',
-    [['Cancelar', 'no'], ['Apagar e recomeçar', 'ok', () => { limparTudo(); S = novo(); salvar(); syncAgentes(); selecionar(null); aplicarNomes(); enquadrar(); abertura(); }]]);
+    [['Cancelar', 'no'], ['Apagar e recomeçar', 'ok', () => { limparTudo(); S = novo(); explica = 0; zerarContas(); salvar(); syncAgentes(); selecionar(null); aplicarNomes(); enquadrar(); abertura(); }]]);
 }
 document.addEventListener('pointerdown', e => { if (e.button === 0 && e.target.closest('#painel, #hud, #hud2')) acao(e); });
 function somBotao() { const b = $('som'); if (!b) return; const on = SOM.ligado(); b.innerHTML = on ? ICO.somOn : ICO.somOff; b.setAttribute('aria-label', on ? 'Som ligado: tocar para desligar' : 'Som desligado: tocar para ligar'); b.setAttribute('aria-pressed', on); }
 somBotao();
-$('evb').addEventListener('click', () => { abaMis = 'dia'; selecionar({ k: 'missoes' }); });
+// 2.3: X do evento (o evento continua; os detalhes ficam no painel das missões) e X da dica (fecha sem fazer o "Ir")
+let evFechado = false;
+$('evI').addEventListener('click', () => { abaMis = 'dia'; selecionar({ k: 'missoes' }); });
+$('evH').addEventListener('click', () => { abaMis = 'dia'; selecionar({ k: 'missoes' }); });
+$('evX').addEventListener('click', () => { evFechado = true; $('evb').hidden = true; });
+$('tipA').innerHTML = ICO.mentor;
+$('tipX').addEventListener('click', e => { e.stopPropagation(); fecharDica(); });
 $('tip').addEventListener('click', () => { const f = $('tip')._fn; if (f) f(); });
-$('tip').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && $('tip')._fn) { e.preventDefault(); $('tip')._fn(); } });
+$('tip').addEventListener('keydown', e => { if (e.target.id !== 'tipX' && (e.key === 'Enter' || e.key === ' ') && $('tip')._fn) { e.preventDefault(); $('tip')._fn(); } });
 document.addEventListener('click', e => { if (e.detail === 0 && e.target.closest('#painel, #hud, #hud2')) acao(e); });
 
 // ---------- filial: o prédio recomeça do térreo ----------
 function abrirFilial() {
-  const g = repGanho(); if (S.n < 4 || g < 1) return;
+  const g = repGanho(); if (!podeFilial()) return;
   recorde();
   const fica = { recorde: S.recorde, diam: S.diam, vip: S.vip, superG: S.superG, stars: S.stars, rep: S.rep + g, filial: S.filial + 1, lifeTot: S.lifeTot, julgados: S.julgados, buy: S.buy, tut: 9, cont: S.cont, conq: S.conq, mis: S.mis, ev: S.ev, nome: S.nome, adv: S.adv, trat: S.trat, hist: S.hist, hist2: S.hist2, notas: S.notas, expd: S.expd, vel: S.vel };
-  limparTudo(); S = Object.assign(novo(), fica); S.cash = 10 * multG();
+  limparTudo(); S = Object.assign(novo(), fica); S.cash = 10 * multG(); S.fil1 = 1; explica = 0;
+  zerarContas();
   salvar(); syncAgentes(); selecionar(null); aplicarNomes(); enquadrar();
   FX.confete(9, 3, 70); FX.confete(14.5, 3, 40);
   pop('Nova filial: ' + cidade(S.filial).replace('Filial ', '') + '!', 9, 3.4, 5, 'pop tap urg'); SOM.fanfarra(); faixa('Nova filial!', cidade(S.filial).replace('Filial ', ''));
-  if (!window.HIST) setTimeout(() => mentorJanela('Uma filial em ' + cidade(S.filial).replace('Filial ', '') + '!', `<p>Quem diria! O prédio recomeça do térreo, mas agora tudo rende muito mais. Os Super Gerentes vieram com você.</p>`, [['Vamos lá', 'ok']]), 1200);
+  if (!window.HIST) setTimeout(() => mentorJanela('Uma filial em ' + cidade(S.filial).replace('Filial ', '') + '!', `<p>Quem diria! O prédio recomeça do térreo, e aqui as petições valem mais. Os Super Gerentes vieram com você.</p>`, [['Vamos lá', 'ok']]), 1200);
 }
 function maleta() {
   let prod = 0; for (let i = 0; i < S.n; i++) prod += ritmoSetor(i);
@@ -1626,7 +1717,7 @@ function mostrarVolta() {
   if (!o || voltaNaTela || !jogando || !telaLivre()) return;
   voltaNaTela = true;
   janela('Bem-vindo de volta!', `<p>Você ficou fora ${fmtT(o.s)}${o.teto ? ' (contam no máximo ' + fmtT(o.teto) + ')' : ''}. Seus coordenadores mantiveram o escritório funcionando${o.vip ? ' (em dobro, pelo Passe VIP)' : ''}:</p><div class="big">${R(o.v)}</div>${o.n ? `<p>Nos tribunais, pela escolha padrão: ${o.ok} ${o.ok === 1 ? 'decisão' : 'decisões'} a favor em ${o.n} ${o.n === 1 ? 'processo' : 'processos'} (${R(o.g)} incluídos acima).</p>` : o.g > 0 ? `<p>Inclui ${R(o.g)} de acordos fechados pelo coordenador.</p>` : ''}`,
-    [['Receber honorários', 'ok', () => { voltaNaTela = false; const v = S.volta ? S.volta.v : 0; delete S.volta; if (v > 0) ganhar(v, COFRE.x, COFRE.y + 0.8, COFRE.z); salvar(); }]], true);
+    [['Receber honorários', 'ok', () => { voltaNaTela = false; const v = S.volta ? S.volta.v : 0; delete S.volta; if (v > 0) ganhar(v, COFRE.x, COFRE.y + 0.8, COFRE.z, 'jogo fechado'); salvar(); }]], true);
 }
 
 // ---------- salvar e carregar ----------
@@ -1699,20 +1790,48 @@ function tamanho() {
 function hud() {
   txt($('cash'), R(S.cash)); txt($('diam'), fmtD(S.diam)); txt($('cidade'), cidade(S.filial) + (S.adv ? ' · ' + nomeAdv() : ''));
   const now = Date.now(); ganhos = ganhos.filter(g => now - g[0] < 15000);
-  txt($('rate'), 'faturando ' + R(ganhos.reduce((a, g) => a + g[1], 0) / 15) + '/s');
+  const deOnde = origem && now < origem.ate; $('rate').classList.toggle('de', !!deOnde);
+  txt($('rate'), deOnde ? origem.t : 'faturando ' + R(ganhos.reduce((a, g) => a + g[1], 0) / 15) + '/s');
   const e = evDef(), eb = $('evb');
-  if (e) { htm(eb, `${e.ic} <span class="evn">${nomeEv(e)}</span> <span>${e.curto}</span> <b>${relogio(S.ev.rest)}</b>`); if (eb._c !== e.k) { eb._c = e.k; eb.style.setProperty('--evc', e.cor); eb.style.setProperty('--evt', e.tx); } }
-  eb.hidden = !e;
-  const [t, fn, mentor] = dica(), tp = $('tip'), pn = $('painel');
-  htm(tp, (mentor && t ? '<span class="av">' + ICO.mentor + '</span>' : '') + esc(t));
+  if (e) { htm($('evI'), `${e.ic} <span class="evn">${nomeEv(e)}</span> <span>${e.curto}</span>`); txt($('evH'), relogio(S.ev.rest)); if (eb._c !== e.k) { eb._c = e.k; eb.style.setProperty('--evc', e.cor); eb.style.setProperty('--evt', e.tx); } }
+  else evFechado = false;
+  eb.hidden = !e || evFechado;
+  const [t, fn, mentor, chaveD] = dica(), tp = $('tip'), pn = $('painel');
+  // o X e o retrato ficam parados; só o texto muda (senão o toque no X se perdia quando o relógio do texto andava)
+  htm($('tipT'), esc(t)); tp._k = chaveD; $('tipA').hidden = !(mentor && t); $('tipX').hidden = chaveD === 'ver'; tp.classList.toggle('ver', chaveD === 'ver');
   tp.classList.toggle('mentor', !!(mentor && t));
   tp.hidden = !t || (W < 640 && !pn.hidden && !pn.classList.contains('compacto')); tp._fn = fn; tp.classList.toggle('acao', !!fn);
   // celular deitado: o painel grande fica do lado (a dica fica embaixo, à esquerda)
   const lado = !pn.hidden && !pn.classList.contains('compacto') && LADO.matches; tp.classList.toggle('lado', lado);
-  const bb = (pn.hidden || lado ? 58 : pn.offsetHeight + 10) + 'px'; if (tp._b !== bb) { tp._b = bb; tp.style.setProperty('--tipb', bb); }
+  const bb = (pn.hidden || lado ? (LADO.matches ? 10 : 58) : pn.offsetHeight + 10) + 'px'; if (tp._b !== bb) { tp._b = bb; tp.style.setProperty('--tipb', bb); }
+  lugarDica(tp, lado || !pn.hidden);
   // botão "Todos os poderes": some sem coordenador, fica apagado sem poder pronto, bolinha com quantos estão prontos
   const cs = coordsPoder(), np = cs.filter(c => poderPronto(c[0], now)).length, pb = $('podT'), pq = $('podN');
   if (pb) { if (pb.hidden !== !cs.length) pb.hidden = !cs.length; pb.classList.toggle('apagado', !np); txt(pq, String(np)); pq.hidden = !np; }
+}
+
+// 2.3: com a câmera longe, a dica não encosta no prédio nem nas plaquinhas: se o prédio estiver na parte de baixo
+// da tela, ela fica estreita, no espaço livre à esquerda dele
+let dicaChave = '', dicaAlt = 0, dicaFundo = 0, dicaLarg = '';
+function lugarDica(tp, painelAberto) {
+  if (tp.hidden) return;
+  const k = $('tipT')._h + ETQ_K + W + 'x' + H + tp._b;
+  let larga = '';
+  if (ETQ_K < 1 && !painelAberto) {
+    if (k !== dicaChave) { dicaChave = k; if (dicaLarg) { dicaLarg = ''; tp.classList.remove('estreita', 'baixa', 'direita'); tp.style.maxWidth = ''; } dicaFundo = parseFloat(getComputedStyle(tp).bottom); dicaAlt = tp.offsetHeight + dicaFundo; }
+    const passo = [CHIP_EXP, CHIP_REC, CHIPS[0]].filter(c => c._u && c._v);
+    V.set(0.35, 0, 7.2).project(cam); const xe = (V.x + 1) / 2 * W, chao = (1 - V.y) / 2 * H + (passo.length ? 38 : 8);
+    if (xe > 0 && xe < W && chao > H - dicaAlt) {
+      const livre = Math.floor(Math.min(xe, ...PLACAS.map(p => p._v ? p._x : W), ...passo.map(c => c._px - c.inn.offsetWidth / 2)) - 16);
+      // sem espaço ao lado: desce para a beirada da tela; se ainda encostar, vai para o canto de baixo à direita
+      const alt = dicaAlt - dicaFundo, F = PLACA_FOR;
+      let ini = Math.max(8, ...PLACAS.map(p => p._v ? p._x + p._w : 0), ...passo.map(c => c._px + c.inn.offsetWidth / 2)) + 10;
+      if (F._v && F._py > H - dicaAlt - 14 && F._px + F._w > ini) ini = F._px + F._w + 10;
+      const dir = Math.floor(W - 8 - ini);
+      if (livre < 150) larga = H - 8 - alt >= chao ? 'baixa' : dir >= 130 ? 'D' + Math.min(dir, 374) : livre >= 120 ? livre + 'px' : ''; else larga = Math.min(livre, 400) + 'px';
+    }
+  }
+  if (larga !== dicaLarg) { dicaLarg = larga; const b = larga === 'baixa', d = larga[0] === 'D'; tp.classList.toggle('estreita', !!larga && !b && !d); tp.classList.toggle('baixa', b); tp.classList.toggle('direita', d); tp.style.maxWidth = b ? '' : d ? larga.slice(1) + 'px' : larga; }
 }
 
 const LADO = matchMedia('(max-height:500px) and (orientation:landscape)');
@@ -1797,7 +1916,7 @@ function quadro(agora) {
   render.render(cena, cam);
   etqZoom(); etiquetas(); hud();
   if (agora - ultPainel > 250) { ultPainel = agora; painel(); }
-  if (agora - ultMeta > 1000) { ultMeta = agora; checarMetas(true); if (window.HIST) HIST.tick(); if (S.volta) mostrarVolta(); }
+  if (agora - ultMeta > 1000) { ultMeta = agora; checarMetas(true); if (window.HIST) HIST.tick(); if (S.volta) mostrarVolta(); explicarFilial(); }
   requestAnimationFrame(quadro);
 }
 
@@ -1858,18 +1977,18 @@ window.JOGO = { espalharRecesso: () => espalharRecesso(), jogar: aoJogar, salvar
 const chipDe = k => !k ? null : k.startsWith('sala') ? CHIPS[+k.slice(4)] : { forum: CHIP_FOR, recep: CHIP_REC, prot: CHIP_EXP, obra: CHIP_OBRA, stars: CHIP_COB, est: window.ESTAC && ESTAC.chip }[k] || null;
 Object.assign(window.JOGO, {
   S: () => S, janela, nomeAdv, aplicarNomes, selecionar, tocarSala, fala, aviso, faixa, maleta, multG, cache: () => { cacheP = ''; },
-  ganhar: v => { ganhar(v, COFRE.x, COFRE.y + 0.8, COFRE.z); FX.moedas(7.75, 3, 5, v); },
+  ganhar: (v, de) => { ganhar(v, COFRE.x, COFRE.y + 0.8, COFRE.z, de); FX.moedas(7.75, 3, 5, v); },
   confete: () => { FX.confete(9, 3, 60); FX.confete(14.5, 3, 30); },
   ir: (onde, i) => onde === 'juizado' ? irJuizado() : onde === 'rec' ? irRec() : onde === 'forum' ? irForum() : onde === 'exp' ? irPara(3, 2.5)
     : onde === 'est' ? (window.ESTAC && ESTAC.irEst()) : onde === 'rua' ? irPara(17, 2.5) : onde === 'predio' ? enquadrar(true) : onde === 'perto' ? enquadrar() : onde === 'cob' ? irPara(9, yCob() + 1.5) : onde === 'andar' ? (i ? irPara(9, yA(i) + 1.5) : irJuizado()) : null
 });
 // para testes no navegador: abrir com ?dev
-if (/[?&]dev/.test(location.search)) window.DEV = { CAM, irPara, S: () => S, FX, selecionar, ADV, faixa, pop, render, enquadrar, syncAgentes, salvar, EST, COR, fala, quadro };
+if (/[?&]dev/.test(location.search)) window.DEV = { CAM, irPara, S: () => S, FX, selecionar, ADV, faixa, pop, render, enquadrar, syncAgentes, salvar, EST, COR, fala, quadro, ritmoSetor, ritmoProt, ritmoForum, podeObra };
 // o estacionamento (js/estacionamento.js) usa estas
 if (window.ESTAC) ESTAC.ligar({
   S: () => S, selecionar, aviso, faixa, salvar, irPara, pop, nRecep: () => nRecep(S.rec.lvl),
   pedestre: de => { if (CLI.length >= 2 + 2 * Math.max(1, nRecep(S.rec.lvl))) return false; CLI.push(new Cliente(false, de)); return true; },
-  consulta: () => { if (S.tut >= 3) ganhar(consulta(S.rec.lvl), 8.9, 2.2, 3.6); }
+  consulta: () => { if (S.tut >= 3) ganhar(consulta(S.rec.lvl), 8.9, 2.2, 3.6, 'consulta de cliente'); }
 });
 window.claude?.hot?.ready ? window.claude.hot.ready(iniciar) : iniciar(window.claude?.hot?.data ?? null);
 }

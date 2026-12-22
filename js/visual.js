@@ -212,6 +212,7 @@ const VISUAL = (() => {
   const COR_VIP = 0x15171b;
   const MAT_VIP = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: 0x555555 });
   const VIAGENS = [];              // carros e helicópteros em movimento
+  const CARROES = new Set();       // todos os carrões e helicópteros que estão na cena (andando ou parados)
   const PARADO_VIP = [];           // onde há carrão parado (os carros da avenida freiam antes)
   const LADO_X = 70;               // de onde o carro vem (e para onde vai)
   const PARADA = () => ({ x: PORTA_X + 1.2, z: 11.55 });
@@ -220,7 +221,7 @@ const VISUAL = (() => {
     if (!geo) return null;
     const g = new THREE.Group(), m = new THREE.Mesh(geo, MAT_VIP); m.castShadow = true; g.add(m);
     if (typeof FX !== 'undefined' && FX.farol) FX.farol(g);
-    cena.add(g); return g;
+    cena.add(g); CARROES.add(g); return g;
   }
   // trajeto do carro: vem pela faixa de perto da calçada, encosta, espera e vai embora
   function dirigir(g, de, ate, vmax, aoChegar) {
@@ -247,12 +248,15 @@ const VISUAL = (() => {
         // entra no carro e vai embora
         cli.p.g.visible = false;
         PARADO_VIP.splice(PARADO_VIP.indexOf(P), 1);
-        const volta = dirigir(g, { x: P.x, z: P.z }, { x: -LADO_X, z: 12 }, 7, () => { cena.remove(g); cli.fim = true; });
+        const volta = dirigir(g, { x: P.x, z: P.z }, { x: -LADO_X, z: 12 }, 7, () => { cena.remove(g); CARROES.delete(g); cli.fim = true; });
         volta.seguir = seguir; volta.vel = 0.3;
       } }]);
     });
     ida.seguir = seguir; ida.parar = true;
   }
+
+  // 2.3: ao trocar de cidade (filial), o carrão ou o helicóptero do super cliente antigo sai de cena
+  function limparVip() { CARROES.forEach(g => cena.remove(g)); CARROES.clear(); VIAGENS.length = 0; PARADO_VIP.length = 0; }
 
   // ---------- heliponto e helicóptero ----------
   const HELI = { on: false };
@@ -268,7 +272,7 @@ const VISUAL = (() => {
     const disco = new THREE.Mesh(new THREE.CircleGeometry(3.6, 28), new THREE.MeshBasicMaterial({ color: 0x333333, transparent: true, opacity: 0.12, depthWrite: false }));
     disco.rotation.x = -Math.PI / 2; r.add(disco);
     g.userData.rotor = r;
-    cena.add(g); return g;
+    cena.add(g); CARROES.add(g); return g;
   }
   function vipDeHelicoptero(cli, dentro, seguir) {
     const g = novoHeli(); if (!g) { cli.p.g.visible = true; return; }
@@ -283,7 +287,7 @@ const VISUAL = (() => {
       const elev = [{ x: 0.6, z: ELEV_Z, y: R + 0.45 }, { x: ELEV_X, z: ELEV_Z, y: R + 0.45 }, { x: ELEV_X, z: ELEV_Z, y: 0 }, { x: 1.0, z: 6.0, y: 0 }, { x: PORTA_X - 1, z: 6.3 }];
       cli.ag.ir([...elev, ...dentro.slice(1, 4), { x: 1.0, z: 6.0 }, { x: ELEV_X, z: ELEV_Z }, { x: ELEV_X, z: ELEV_Z, y: R + 0.45 }, { x: 0.6, z: ELEV_Z }, { x: H.x + 1.6, z: H.z + 1.2, fn: () => {
         cli.p.g.visible = false;
-        voar(g, { x: H.x, y: R + 0.45, z: H.z }, { x: H.x + 70, y: R + 34, z: H.z - 60 }, () => { cena.remove(g); cli.fim = true; }, seguir);
+        voar(g, { x: H.x, y: R + 0.45, z: H.z }, { x: H.x + 70, y: R + 34, z: H.z - 60 }, () => { cena.remove(g); CARROES.delete(g); cli.fim = true; }, seguir);
       } }]);
     }, seguir);
   }
@@ -359,7 +363,7 @@ const VISUAL = (() => {
     congelar(p, on) { if (p.M) p.M.parado = on; },
     recolorir(p) { if (p.M) p.M.malha.geometry = geoCores(p.M.nome, p.o); },
     // carros e super cliente
-    geoCarro: geoCarroTrafego, vipChega, HELI,
+    geoCarro: geoCarroTrafego, vipChega, limparVip, HELI,
     // os carros da avenida freiam se há um carrão parado logo à frente
     obstaculo(x, z) { return PARADO_VIP.some(P => Math.abs(x - P.x) < 2.5 && Math.abs(z - P.z) < 1.2); },
   };

@@ -97,7 +97,7 @@ const HIST = (() => {
   function dar(b) {
     const H = h(), s = S();
     if (b.startsWith('voc:')) { H.voc = b.slice(4); SOM.fanfarra(); return 'Vocação: ' + VOC[H.voc].t + ' · ' + VOC[H.voc].b; }
-    if (b === 'din') { const v = Math.max(G().maleta() / 12, 50 * G().multG()); G().ganhar(v); SOM.moeda && SOM.moeda(); return 'Você ganhou ' + R(v); }
+    if (b === 'din') { const v = Math.max(G().maleta() / 12, 50 * G().multG()); G().ganhar(v, 'presente da história'); SOM.moeda && SOM.moeda(); return 'Você ganhou ' + R(v); }
     if (b === 'diam') { s.diam += 3; SOM.diamante(); return 'Você ganhou 3 diamantes'; }
     if (b === 'imp') { H.imp = Date.now() + 180000; SOM.nivel(); return 'Impulso: tudo rende 2× por 3 minutos'; }
     return '';
@@ -107,6 +107,8 @@ const HIST = (() => {
   const nivel = (i, L, extra) => ({ t: SETORES[i].n + ' no nível ' + L + (extra ? ' (' + extra + ')' : ''), p: s => [i < s.n ? s.set[i].lvl : 0, L], alvo: 'sala' + i });
   const recep = (L, extra) => ({ t: 'Recepção no nível ' + L + (extra ? ' (' + extra + ')' : ''), p: s => [s.rec.lvl, L], alvo: 'recep' });
   const coord = i => ({ t: 'Contrate o coordenador ' + (i ? 'do ' + SETORES[i].n : 'do Juizado'), p: s => [i < s.n && s.set[i].mgr ? 1 : 0, 1], alvo: 'sala' + i, um: 1 });
+  // 2.3: os andares são liberados por cidade, então a 2ª e a 3ª filial vêm antes do 6º e do 7º andar
+  const filialN = n => ({ t: 'Abra a ' + n + 'ª filial (Filiais, no topo)', p: s => [Math.min(s.filial, n), n], alvo: 'fil' });
   const andar = i => ({ t: 'Obra do ' + ANDAR_NOME(i) + ' pronta (' + SETORES[i].n + ')', p: s => [s.n > i ? 1 : 0, 1], alvo: 'obra', um: 1 });
   const melhorSala = s => { let k = 0; for (let i = 1; i < s.n; i++) if (s.set[i].lvl > s.set[k].lvl) k = i; return k; };
   const promo = (L, cargo) => ({ t: 'Uma área no nível ' + L + ' (promoção a ' + cargo + ')', p: s => [Math.max(...s.set.slice(0, Math.max(1, s.n)).map(u => u.lvl)), L], alvo: s => 'sala' + melhorSala(s) });
@@ -291,7 +293,7 @@ const HIST = (() => {
       ] },
     { t: 'A primeira filial', ini: [
         P.o('Um bom escritório não cabe numa cidade só. Toque em Filiais, no topo, e abra a primeira.'),
-        P.o('O prédio recomeça do térreo na cidade nova, mas tudo passa a render muito mais. E a história continua lá.')
+        P.o('O prédio recomeça do térreo na cidade nova. As petições valem mais, e cabe um andar a mais. E a história continua lá.')
       ], m: [{ t: 'Abra a 1ª filial (Filiais, no topo)', p: s => [Math.min(s.filial, 1), 1], alvo: 'fil', um: 1 }],
       fim: [f('otavio', 'Cidade nova, mesmo {esc}. A Marta, o Bruno e o Davi cuidam da sede.', 'predio'), r('bruno', 'Liguei para o fórum daqui: já sabem quem é você!')] },
     { t: 'Família e Sucessões', ini: [P.o('Reconstrua o prédio até o 4º andar: Família e Sucessões. Aqui a pressa não ajuda.')],
@@ -310,11 +312,11 @@ const HIST = (() => {
           { t: '“Começamos hoje mesmo.”', b: 'imp', r: [r('otavio', 'Velocidade também conquista cliente grande.')] }
         ])
       ] },
-    { t: 'Tributário', ini: [P.o('O 6º andar é o Tributário. Poucos escritórios chegam até aqui.')],
-      m: [andar(6), estItem('solar', 'Cobertura solar no estacionamento')],
+    { t: 'Tributário', ini: [P.o('O 6º andar é o Tributário, e ele só é liberado na próxima cidade. Complete o prédio daqui e abra a 2ª filial.')],
+      m: [filialN(2), andar(6), estItem('solar', 'Cobertura solar no estacionamento')],
       fim: [f('otavio', 'Tributário é xadrez: quem conhece as regras ganha. E você aprendeu a jogar.', 'andar6'), f('marta', 'Chegou uma carta da capital. Um escritório de lá quer conversar com você.', 'rec')] },
-    { t: 'Tribunais Superiores', ini: [P.o('Falta o último andar: os Tribunais Superiores. Seus processos vão chegar a Brasília.')],
-      m: [andar(7), estItem('manob', 'Manobrista no estacionamento')],
+    { t: 'Tribunais Superiores', ini: [P.o('Falta o último andar: os Tribunais Superiores, liberado na 3ª filial. Seus processos vão chegar a Brasília.')],
+      m: [filialN(3), andar(7), estItem('manob', 'Manobrista no estacionamento')],
       fim: [
         f('otavio', 'Tribunais Superiores! Advoguei quarenta anos e nunca tive um prédio assim. Tenho orgulho de você, {voce}.', 'predio'),
         f('pacheco', '{voce}… vim dar os parabéns. Eu estava errado: o seu escritório não durou um ano. Veio para ficar.', 'rua'),
@@ -328,8 +330,8 @@ const HIST = (() => {
     { t: 'A recepção de mármore', ini: [f('marta', 'Com tanto cliente importante, a recepção precisa de mais gente. E de um balcão à altura.', 'rec')],
       m: [recep(100, '3ª recepcionista')],
       fim: [r('marta', 'Três recepcionistas e nenhuma fila. Pela primeira vez, tomei o café quente.'), P.o('A recepção é a porta de entrada do {esc}. Está à altura do nome.')] },
-    { t: 'Uma segunda cidade', ini: [P.o('Hora de abrir a 2ª filial. Cada cidade nova dobra tudo o que o escritório fatura.')],
-      m: [{ t: 'Abra a 2ª filial (Filiais, no topo)', p: s => [Math.min(s.filial, 2), 2], alvo: 'fil' }],
+    { t: 'Mais uma cidade', ini: [P.o('Hora de abrir a 4ª filial. Cada cidade nova dobra o valor das petições, e cobra mais por tudo.')],
+      m: [filialN(4)],
       fim: [
         f('bruno', 'Agora eu viajo mais que advogado de novela! Qual vai ser a prioridade aqui?', 'predio'),
         escolha('fil2', 'eu', 'Qual vai ser a prioridade na cidade nova?', [
@@ -354,9 +356,9 @@ const HIST = (() => {
     { t: 'Fachada de granito', ini: [P.o('O prédio merece uma fachada à altura: granito e vidro espelhado. E a recepção, um balcão de mármore.')],
       m: [{ t: 'Compre a Fachada de granito (recepção)', p: s => [s.rec.itens.torre ? 1 : 0, 1], alvo: 'recep', um: 1 }, recep(200, 'balcão de mármore')],
       fim: [f('rosa', '{Doutor}, passei aqui na frente e quase não reconheci! Lembra da salinha do começo?', 'predio'), P.eu('Lembro, Dona Rosa. Tudo começou com a sua geladeira.')] },
-    { t: 'A terceira filial', ini: [P.o('Mais uma cidade: a 3ª filial. E fique de olho nos eventos: cada um que você acompanha até o fim deixa a equipe mais experiente.')],
-      m: [{ t: 'Abra a 3ª filial (Filiais, no topo)', p: s => [Math.min(s.filial, 3), 3], alvo: 'fil' }, { t: 'Fique até o fim de 5 eventos', p: s => [Math.min(s.cont.ev, 5), 5] }],
-      fim: [r('davi', 'Já são três cidades! Montei um mapa na parede da Expedição com alfinetes coloridos.'), P.o('Daqui a pouco vai faltar parede, Davi.')] },
+    { t: 'A quinta filial', ini: [P.o('Mais uma cidade: a 5ª filial. E fique de olho nos eventos: cada um que você acompanha até o fim deixa a equipe mais experiente.')],
+      m: [filialN(5), { t: 'Fique até o fim de 5 eventos', p: s => [Math.min(s.cont.ev, 5), 5] }],
+      fim: [r('davi', 'Já são cinco filiais! Montei um mapa na parede da Expedição com alfinetes coloridos.'), P.o('Daqui a pouco vai faltar parede, Davi.')] },
     { t: 'Sócio-fundador', ini: [P.o('Nível 300: Sócio-fundador. É o cargo de quem construiu a casa, tijolo por tijolo.')],
       m: [promo(300, 'Sócio-fundador')],
       fim: [f('marina', 'Fui promovida a desembargadora. Antes de subir, quis dizer: o {esc} elevou o nível do fórum desta cidade.', 'forum'), P.eu('Parabéns, Dra. Marina. Foi uma honra.')] },
@@ -651,7 +653,7 @@ const HIST = (() => {
   function passo(urgente) {
     const x = missaoAtual(); if (!x) return null;
     const H = h(); if (urgente !== undefined && urgente !== (H.cap <= 4)) return null;
-    return ['Capítulo ' + H.cap + ' · ' + tx(x.m.t) + progTxt(x.m, S()), () => irAlvo(x.m), true];
+    return ['Capítulo ' + H.cap + ' · ' + tx(x.m.t) + progTxt(x.m, S()), () => irAlvo(x.m), true, 'h' + H.cap + '.' + x.j];
   }
   function alvo() { const x = missaoAtual(); return x && h().cap <= 8 ? alvoDe(x.m) : null; }
 
@@ -700,14 +702,19 @@ const HIST = (() => {
   const multCons = () => imp() * (voc() === 'pessoas' ? 1.2 : 1);
   const multJul = () => voc() === 'justica' ? 1.1 : 1;
   // pílula do impulso no canto (com o relógio)
-  let pil = null;
+  let pil = null, pilFechada = 0;
   function impulsoUI() {
     const s = S(); if (!s) return;
     const fim = s.hist2 && s.hist2.imp, rest = fim ? (fim - Date.now()) / 1000 : 0;
     if (rest > 0) {
-      if (!pil) { pil = document.createElement('div'); pil.className = 'hist-imp'; pil.setAttribute('role', 'status'); ($('app') || document.body).appendChild(pil); }
-      const m = Math.floor(rest / 60), sg = Math.floor(rest % 60);
-      pil.innerHTML = `${ICO.estrela} Impulso 2× <b>${m}:${String(sg).padStart(2, '0')}</b>`; pil.hidden = false;
+      if (!pil) { pil = document.createElement('div'); pil.className = 'hist-imp'; pil.setAttribute('role', 'status'); ($('app') || document.body).appendChild(pil);
+        // 2.3: X para tirar a faixa da tela (o impulso continua valendo; o tempo fica no painel História)
+        pil.innerHTML = `${ICO.estrela} Impulso 2× <b></b><button type="button" class="fx" aria-label="Fechar este aviso"></button>`;
+        pil.querySelector('.fx').onclick = () => { pilFechada = S().hist2.imp; pil.hidden = true; };
+      }
+      const m = Math.floor(rest / 60), sg = Math.floor(rest % 60), b = pil.querySelector('b'), t = `${m}:${String(sg).padStart(2, '0')}`;
+      if (b.textContent !== t) b.textContent = t;
+      pil.hidden = pilFechada === fim;
     } else if (pil) pil.hidden = true;
   }
 

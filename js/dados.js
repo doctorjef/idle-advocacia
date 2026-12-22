@@ -22,9 +22,24 @@ const TERNOS = [0x8b97a5, 0x2f5d9a, 0x30363f, 0x7d1d35, 0x161616, 0x4a2f6b, 0x0f
 // Desde 21/12/2026 o jogo começa com 0 diamantes, mesmo em teste. DIAM_TESTE serve só para tirar, uma vez,
 // os 9.999.999 diamantes de teste dos jogos salvos antes disso.
 const MODO_TESTE = true, DIAM_TESTE = 9999999;
-// filiais (recomeço com bônus): cada cidade nova dobra tudo; cada estrela de reputação dá +10%
+// filiais (recomeço com bônus): ver RITMO, logo abaixo
 const CIDADES = ['Seu primeiro escritório', 'Filial Curitiba', 'Filial Florianópolis', 'Filial Porto Alegre', 'Filial São Paulo', 'Filial Rio de Janeiro', 'Filial Belo Horizonte', 'Filial Brasília', 'Filial Salvador', 'Filial Recife', 'Filial Manaus'];
 const cidade = f => CIDADES[f] || 'Filial nº ' + f;
+// 2.3: ritmo das filiais, tudo num lugar só (decisão do Dr. Jeferson em 22/12/2026: "bem mais devagar").
+// Antes: +10% por estrela sem freio, preços iguais aos da sede e 7 andares em qualquer cidade.
+//   rep/pot: cada estrela rende cada vez menos (0,1 × estrelas elevado a 0,42: 50 estrelas dão +52%); dobra: cada cidade rende o dobro
+//   preco: salas, recepção, Expedição, fórum, coordenadores e obras custam 6× mais a cada cidade
+//   obra: a obra leva 3×, 5× e 7× o tempo da sede nas cidades 2, 3 e 4 (daí em diante fica em 7×)
+//   areas: quantas áreas cabem em cada cidade (térreo + 4, 5, 6 e 7 andares)
+const RITMO = { rep: 0.1, pot: 0.42, dobra: 2, preco: 6, obra: 2, areas: [5, 6, 7, 8] };
+let filialAgora = () => 0; // o js/jogo.js liga na cidade do jogo aberto
+const bonusRep = rep => 1 + RITMO.rep * Math.pow(rep, RITMO.pot);
+const precoCid = () => Math.pow(RITMO.preco, filialAgora());
+const areasMax = f => RITMO.areas[Math.min(f, RITMO.areas.length - 1)];
+const obraSeg = (i, f) => OBRA_SEG[i] * (1 + RITMO.obra * Math.min(f, 3));
+const precoAndar = i => SETORES[i].u * precoCid();
+// para abrir a próxima cidade: na sede, até o 3º andar (como na história); nas filiais, até o último andar liberado
+const areasFilial = f => f === 0 ? 4 : areasMax(f);
 // Super Gerentes: pagos com diamantes, ficam para sempre (passam para as filiais), nível 1 a 10
 const STAR_MAX = 10;
 const STARS = [
@@ -63,9 +78,10 @@ const capForum = L => FORUM.cap * L * Math.pow(1.09, L - 1);
 const velTrab = L => 2.4 * (1 + Math.min(L, 100) * 0.01);
 // 1.3 (estacionamento): salas, recepção, Expedição e fórum ficam 20% mais caros (PRECO_EXTRA)
 const PRECO_EXTRA = 1.2;
-const custoN = (c0, r, L, n) => PRECO_EXTRA * c0 * Math.pow(r, L - 1) * (Math.pow(r, n) - 1) / (r - 1);
-const maxN = (c0, r, L, cash) => Math.max(1, Math.floor(Math.log(cash * (r - 1) / (PRECO_EXTRA * c0 * Math.pow(r, L - 1)) + 1) / Math.log(r)));
-const precoCoord = i => i === 0 ? 30 : SETORES[i].u * 0.5;
+const custoN = (c0, r, L, n) => precoCid() * PRECO_EXTRA * c0 * Math.pow(r, L - 1) * (Math.pow(r, n) - 1) / (r - 1);
+const maxN = (c0, r, L, cash) => Math.max(1, Math.floor(Math.log(cash * (r - 1) / (precoCid() * PRECO_EXTRA * c0 * Math.pow(r, L - 1)) + 1) / Math.log(r)));
+const precoCoord = i => (i === 0 ? 30 : SETORES[i].u * 0.5) * precoCid();
+const precoExp = () => PROT.hire * precoCid(), precoFor = () => FORUM.hire * precoCid();
 // tempo de obra de cada sala nova, em segundos (a 1ª já vem pronta)
 // prazo de julgamento no fórum, em segundos (o Passe VIP e o Super Gerente encurtam)
 const JUL_SEG = 15;
@@ -170,7 +186,7 @@ const RECEP_ITENS = [
 // com o prêmio em diamantes (pequena 50, média 100, grande 150 a 200). Quem pulou versões recebe
 // as notas e os prêmios das que faltaram, juntos. Para lançar uma versão: subir VERSAO_JOGO e
 // DATA_VERSAO e acrescentar a nota no FIM da lista (texto simples, sem emoji).
-const VERSAO_JOGO = '2.2', DATA_VERSAO = '22/12/2026';
+const VERSAO_JOGO = '2.3', DATA_VERSAO = '22/12/2026';
 const NOTAS = [
   { v: '0.6', data: '21/12/2026', premio: 150, titulo: 'Eventos, missões e conquistas', itens: [
     'Eventos de 5 minutos começam sozinhos: Semana da Conciliação, Mutirão do INSS, Plantão Judiciário e Dia do Cliente.',
@@ -308,3 +324,17 @@ NOTAS.push({ v: '2.2', data: '22/12/2026', premio: 10, titulo: 'Abrir andar novo
   'Corrigido: tocar no alto do prédio abria a janela dos Super Gerentes.',
   'O botão "Prédio" agora mostra o prédio inteiro no celular, até o telhado.',
   'História, capítulo "Cliente especial": a missão de 80% de satisfação, que era quase impossível, virou "Atenda 100 clientes do estacionamento". Os clientes que você já atendeu contam.'] });
+// nota da versão 2.3 (mensagens menores de longe, X para fechar e filial começando limpa): prêmio decidido pelo Dr. Jeferson
+const PREMIO_23 = 10;
+NOTAS.push({ v: '2.3', data: '22/12/2026', premio: PREMIO_23, titulo: 'Tela mais limpa e filiais com mais desafio', itens: [
+  'Com a câmera longe, o botão "Abrir andar", as plaquinhas e as dicas ficam pequenos e não cobrem mais o prédio.',
+  'As plaquinhas dos andares agora ficam do lado de fora do prédio.',
+  'Todas as mensagens que ficam na tela têm um X para fechar. A dica fechada só volta bem mais tarde.',
+  'No começo da história, o passo fechado vira o botão "Ver o passo".',
+  'O X do cartão de decisões só guarda o cartão: ele vira o botão "decisões esperando", e um toque abre de novo.',
+  'Corrigido: ao abrir uma filial, clientes da cidade antiga continuavam na tela e pagavam na cidade nova.',
+  'Quando entra um valor alto, o topo mostra de onde ele veio: sentença, consulta, acordo, presente da história...',
+  'Na primeira sentença de cada filial, o Dr. Otávio explica quanto a petição vale ali.',
+  'Os andares agora são liberados por cidade: a sede vai até o 4º, a 2ª cidade até o 5º, a 3ª até o 6º e da 4ª em diante até o 7º. Quem já tem andares acima disso não perde nenhum.',
+  'Da 2ª cidade em diante, a próxima filial só abre depois de construir todos os andares liberados.',
+  'As filiais ficaram um desafio de verdade: os preços e o tempo das obras sobem a cada cidade, e o bônus das estrelas cresce mais devagar.'] });
