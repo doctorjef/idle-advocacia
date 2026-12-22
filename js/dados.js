@@ -186,7 +186,7 @@ const RECEP_ITENS = [
 // com o prêmio em diamantes (pequena 50, média 100, grande 150 a 200). Quem pulou versões recebe
 // as notas e os prêmios das que faltaram, juntos. Para lançar uma versão: subir VERSAO_JOGO e
 // DATA_VERSAO e acrescentar a nota no FIM da lista (texto simples, sem emoji).
-const VERSAO_JOGO = '2.3', DATA_VERSAO = '22/12/2026';
+const VERSAO_JOGO = '2.4', DATA_VERSAO = '22/12/2026';
 const NOTAS = [
   { v: '0.6', data: '21/12/2026', premio: 150, titulo: 'Eventos, missões e conquistas', itens: [
     'Eventos de 5 minutos começam sozinhos: Semana da Conciliação, Mutirão do INSS, Plantão Judiciário e Dia do Cliente.',
@@ -338,3 +338,10 @@ NOTAS.push({ v: '2.3', data: '22/12/2026', premio: PREMIO_23, titulo: 'Tela mais
   'Os andares agora são liberados por cidade: a sede vai até o 4º, a 2ª cidade até o 5º, a 3ª até o 6º e da 4ª em diante até o 7º. Quem já tem andares acima disso não perde nenhum.',
   'Da 2ª cidade em diante, a próxima filial só abre depois de construir todos os andares liberados.',
   'As filiais ficaram um desafio de verdade: os preços e o tempo das obras sobem a cada cidade, e o bônus das estrelas cresce mais devagar.'] });
+// nota da versão 2.4 (terminar a obra na hora e aviso de versão nova durante o jogo): prêmio decidido pelo Dr. Jeferson
+const PREMIO_24 = 10;
+NOTAS.push({ v: '2.4', data: '22/12/2026', premio: PREMIO_24, titulo: 'Obra pronta na hora e aviso de versão nova', itens: [
+  'Na janela da obra, o botão "Terminar agora" pula todo o tempo que falta. O preço em diamantes aparece no botão, mas na versão de teste é grátis.',
+  'Saiu versão nova enquanto você joga? O jogo avisa na tela, sem você precisar procurar.',
+  'Escolheu "Depois"? O aviso só volta quando sair outra versão.',
+  'Corrigido: a tela congelava quando um andar de cima tinha coordenador e um de baixo não.'] });

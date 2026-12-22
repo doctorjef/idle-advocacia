@@ -1071,7 +1071,7 @@ function painel() {
     const d = SETORES[S.obra.i], falta = (S.obra.fim - Date.now()) / 1000, pr = 100 * obraFrac();
     h = `<div class="ph"><div><h2>Obra do ${ANDAR_NOME(S.obra.i)}: ${d.n}</h2><p class="sb">Os pedreiros estão levantando o andar novo. Cada toque na obra adianta 1 segundo.</p></div><button class="x" id="pX">Fechar</button></div>
       <div class="prog"><i style="width:${pr.toFixed(1)}%"></i></div><p class="nt">Falta <b>${relogio(falta)}</b> para o andar ficar pronto.</p>
-      <div class="bt"><button class="act" id="pT"><small>Ajudar os pedreiros</small><b>Acelerar (−1s)</b></button><button class="dia" id="dO" ${S.diam < custoObraD() ? 'disabled' : ''}><small>Terminar a obra agora</small><b>${custoObraD()} diamante${custoObraD() > 1 ? 's' : ''}</b></button></div>`;
+      <div class="bt"><button class="act" id="pT"><small>Ajudar os pedreiros</small><b>Acelerar (−1s)</b></button><button class="dia" id="dO" ${!MODO_TESTE && S.diam < custoObraD() ? 'disabled' : ''}><small>${MODO_TESTE ? 'Grátis na versão de teste' : 'Pula todo o tempo que falta'}</small><b>Terminar agora · 💎 ${fmtD(custoObraD())}</b></button></div>`;
   } else if (sel.k === 'abrir') {
     const d = SETORES[S.n];
     if (d && cheio()) h = `<div class="ph"><div><h2>${ANDAR_NOME(S.n)}: ${d.n}</h2><p class="sb">Nesta cidade o prédio vai até o ${ANDAR_NOME(areasMax(S.filial) - 1)}. O ${ANDAR_NOME(S.n)} é liberado na filial ${cidadeDoAndar(S.n)}.</p></div><button class="x" id="pX">Fechar</button></div><div class="bt"><button class="up" id="fil"><small>Próximo passo</small><b>Ver filiais</b></button></div>`;
@@ -1488,7 +1488,8 @@ function etiquetas() {
   else { PILHA_EXP.visible = false; por(PL_EXP, 0, 0, 0, false); }
   for (let i = 0; i < S.n; i++) ADV[i].forEach(a => a.etiqueta());
   EST.forEach(e => e.etiqueta()); COR.forEach(e => e.etiqueta());
-  const cs = [...COORD.set.map((c, i) => [c, S.set[i]]), [COORD.prot, S.prot], [COORD.forum, S.forum]];
+  // 2.4: a lista pode ter buraco (andar de cima com coordenador e o de baixo sem); antes isso congelava a tela
+  const cs = [...[...COORD.set].map((c, i) => [c, S.set[i]]), [COORD.prot, S.prot], [COORD.forum, S.forum]];
   cs.forEach(([c, u]) => { if (!c) return; if (ativo(u)) { txt(c.lb.inn, '2× · ' + Math.ceil((u.ab.u - Date.now()) / 1000) + 's'); por(c.lb, c.x, c.y + 2.1, c.z); } else por(c.lb, 0, 0, 0, false); });
   POPS.forEach(o => por(o.el, o.x, o.y, o.z));
   // 2.3: de longe, a etiqueta do passo da história (piscando) fica embaixo do prédio, na calçada. Antes ficava na
@@ -1616,7 +1617,7 @@ function acao(e) {
   if (id === 'fA') { const g = repGanho(); if (!podeFilial()) return; return janela('Abrir filial em ' + cidade(S.filial + 1).replace('Filial ', '') + '?', `<p>Você ganha <b>${g} estrelas de reputação</b> para o escritório todo. O dinheiro, os andares, os níveis, os coordenadores e as automações recomeçam do zero, e os processos em andamento ficam na cidade antiga. Diamantes, Super Gerentes e Passe VIP continuam.</p><p>Com as estrelas, cada petição da filial vai valer <b>${fmt(vezesFilial(S.rep + g, S.filial + 1))}×</b>. Em troca, salas, coordenadores e obras custam ${RITMO.preco}× mais que na cidade anterior, e o prédio vai até o ${ANDAR_NOME(areasMax(S.filial + 1) - 1)}.</p><p>Promoções, níveis de 10 em 10, novidades da recepção e andares prontos só dão diamantes de novo quando passarem do seu recorde.</p>`, [['Agora não', 'no'], ['Abrir a filial', 'ok', abrirFilial]]); }
   if (id.startsWith('ri_')) { const x = RECEP_ITENS.find(y => 'ri_' + y.k === id); if (x && !itRec(x.k) && S.cash >= x.c) { S.cash -= x.c; S.rec.itens[x.k] = 1; syncRecepcao(true); SOM.fanfarra(); aviso(x.n + ' instalado! ' + x.d, 4000); cacheP = ''; } return; }
   if (id.startsWith('a_')) { const a = AUTO.find(x => 'a_' + x.k === id); if (a && !S.auto[a.k] && S.cash >= a.c) { S.cash -= a.c; S.auto[a.k] = true; SOM.fanfarra(); faixa('Automação instalada!', a.n); if (a.k === 'rob') for (let i = 0; i < S.n; i++) S.set[i].mgr = true; syncCoord(); cacheP = ''; } return; }
-  if (id === 'dO') { const c = custoObraD(); if (S.obra && S.diam >= c) { S.diam -= c; S.obra.fim = Date.now(); } return; }
+  if (id === 'dO') { const c = custoObraD(); if (S.obra && (MODO_TESTE || S.diam >= c)) { if (!MODO_TESTE) S.diam -= c; S.obra.fim = Date.now(); } return; } // 2.4: no modo de teste não desconta
   if (id === 'dR') { if (S.trib && S.trib.length && S.diam >= 2) { S.diam -= 2; S.trib.forEach(p => { p.r = 0; }); } return; }
   if (id === 'dJ') { if (S.jul.length && S.diam >= 2) { S.diam -= 2; S.jul.forEach(l => { l.rest = 0; }); } return; }
   if (id === 'tut') { S.tut = Math.min(S.tut, 3); if (S.tut >= 3 && S.set[0].lvl >= 2) S.tut = 4; selecionar(null); return mentorJanela('Como funciona', `<p>É assim que o dinheiro entra:</p><ol class="passos"><li><b>Peticionar:</b> toque na sala e o advogado trabalha até o prazo acabar.</li><li><b>Levar ao fórum:</b> no começo é você mesmo; depois, o correspondente.</li><li><b>Sentença:</b> o juiz julga e os honorários caem no cofre.</li><li><b>Crescer:</b> a recepção libera as contratações; cada advogado novo ganha uma mesa; a 4ª mesa libera a obra do próximo andar.</li></ol>`, [['Entendi', 'ok']]); }
