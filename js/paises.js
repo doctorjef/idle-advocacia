@@ -71,14 +71,14 @@ const VIAGEM = (() => {
     const base = novo(), s = {};
     LOCAIS.forEach(k => { if (k in base) s[k] = base[k]; });
     if (v) {
-      // lá o relógio ficou parado: o que tem hora marcada anda o tempo que o jogador esteve fora
+      // os poderes dos coordenadores ficaram parados: andam o tempo que o jogador esteve fora
       const dt = Math.max(0, agora - (v.saiu || agora)), ab = u => { if (u && u.ab) ['u', 'c'].forEach(q => { if (u.ab[q] > v.saiu) u.ab[q] += dt; }); };
-      if (v.obra && v.obra.fim) v.obra.fim += dt;
+      // 3.0: a obra não para mais: o diretor do país cuida dela (js/global.js)
       if (v.set) v.set.forEach(ab); ab(v.prot); ab(v.forum);
       Object.keys(v).forEach(k => { if (k !== 'saiu') s[k] = v[k]; });
     } else { s.tut = 9; s.fil1 = 1; }
     g.pais = para;
-    return { s: Object.assign(base, g, s), novo: !v };
+    return { s: Object.assign(base, g, s), novo: !v, saiu: v && v.saiu };
   }
 
   // ---------- o que libera cada país ----------
@@ -201,7 +201,7 @@ const VIAGEM = (() => {
     const rot = ORDEM_PAISES.filter(k => !PAISES[k].breve).map(k => { const p = PAISES[k], e = k !== 'br' && k !== 'fr'; if (k === 'jp') return `<text x="${px(p.lon).toFixed(1)}" y="${(py(p.lat) + 17).toFixed(1)}" text-anchor="middle">${p.nome}</text>`; return `<text x="${(px(p.lon) + (e ? -9 : 10)).toFixed(1)}" y="${(py(p.lat) + (k === 'gb' ? 0 : k === 'fr' ? 7 : 4)).toFixed(1)}" text-anchor="${e ? 'end' : 'start'}">${p.nome}</text>`; }).join('');
     return `<div><svg class="mundi" viewBox="0 0 368 156" role="img" aria-label="Mapa-múndi. Você está ${a.de}.">${terra}${arcos}${pinos}${rot}</svg></div>`;
   }
-  const abas = q => `<div class="abas" role="tablist"><button id="vA_cid" role="tab" aria-selected="${q === 'cid'}">Cidades ${PAIS().de}</button><button id="vA_pass" role="tab" aria-selected="${q === 'pass'}">Passaporte</button></div>`;
+  const abas = q => `<div class="abas" role="tablist"><button id="vA_cid" role="tab" aria-selected="${q === 'cid'}">Cidades</button><button id="vA_pass" role="tab" aria-selected="${q === 'pass'}">Passaporte</button>${GLOBAL.tab('vA_sede', q === 'sede', 'Sede mundial')}</div>`;
   const vezes = p => '×' + fmt(p.ganho);
   function listaMissoes() {
     const p = PAIS(), k = paisAgora(), f = (S().pass || { mis: {} }).mis[k] || {}; if (!p.missoes) return '';
@@ -214,16 +214,16 @@ const VIAGEM = (() => {
     const cid = m ? daCidade(p.cidades, m.filial || 0).replace('Filial ', '') : '';
     let bt;
     if (at) bt = '<button class="hire" disabled>Você está aqui</button>';
-    else if (!f) bt = `<button class="up" id="vi_${k}"><small>${m ? 'O escritório está como você deixou' : 'A viagem é grátis'}</small><b>${m ? 'Voltar' : 'Viajar'} para ${p.para || 'o ' + p.nome}</b></button>`;
+    else if (!f) bt = `<button class="up" id="vi_${k}"><small>${m ? GLOBAL.nomeDir(k) + ' está cuidando de lá' : 'A viagem é grátis'}</small><b>${m ? 'Voltar' : 'Viajar'} para ${p.para || 'o ' + p.nome}</b></button>`;
     else if (MODO_TESTE) bt = `<button class="up" id="vi_${k}"><small>Grátis na versão de teste</small><b>Viajar agora</b></button>`;
     else bt = `<button class="hire" disabled>🔒 ${f}</button>`;
-    return `<div class="vca${at ? ' aqui' : ''}"><div class="vct">${bandeira(p)}<div><h3>${p.nome}${carimbo ? ' <em>carimbado</em>' : ''}</h3><span>${m ? (at ? 'Agora ' : 'Parado ') + (/^Seu /.test(cid) ? 'no seu ' + cid.slice(4) : 'em ' + cid) + ' · ' + (m.n > 1 ? (m.n - 1) + (m.n > 2 ? ' andares' : ' andar') : 'térreo') : p.resumo}</span></div></div>
+    return `<div class="vca${at ? ' aqui' : ''}"><div class="vct">${bandeira(p)}<div><h3>${p.nome}${carimbo ? ' <em>carimbado</em>' : ''}</h3><span>${m ? (at ? 'Agora ' : 'Escritório ') + (/^Seu /.test(cid) ? 'no seu ' + cid.slice(4) : 'em ' + cid) + ' · ' + (m.n > 1 ? (m.n - 1) + (m.n > 2 ? ' andares' : ' andar') : 'térreo') : p.resumo}</span></div></div>
       ${k === 'br' ? '' : `<p>Tudo vale <b>${p.vezes}</b> o que valia no seu primeiro escritório: o que entra e o que se paga.</p><p>${p.regra.icone} <b>${p.regra.nome}:</b> ${p.regra.frase}</p>`}
       ${f ? `<p class="fal">🔒 Para liberar: ${f}.</p>` : ''}${bt}</div>`;
   }
   function painel() {
     const br = ORDEM_PAISES.filter(k => PAISES[k].breve);
-    return `<div class="ph"><div><h2>Passaporte</h2><p class="sb">Cada país tem o seu escritório, o seu dinheiro e as suas estrelas. Quando você viaja, o que ficou para trás para no tempo e espera a sua volta.</p></div><button class="x" id="pX">Fechar</button></div>${abas('pass')}${mapaMundi()}
+    return `<div class="ph"><div><h2>Passaporte</h2><p class="sb">Cada país tem o seu escritório, o seu dinheiro e as suas estrelas. Quando você viaja, o parceiro do lugar cuida do escritório: a obra continua, e metade do faturamento fica guardada para a sua volta.</p></div><button class="x" id="pX">Fechar</button></div>${abas('pass')}${mapaMundi()}
       <div class="vcs">${ORDEM_PAISES.filter(k => !PAISES[k].breve).map(cartao).join('')}</div>${listaMissoes()}
       ${br.length ? `<h3 class="sub">Em breve</h3><div class="vbs">${br.map(cartao).join('')}</div>` : ''}`;
   }
@@ -233,7 +233,7 @@ const VIAGEM = (() => {
     if (!/^vi_\w\w$/.test(id)) return false;
     const k = id.slice(3), p = PAISES[k]; if (!p || p.breve || k === paisAgora() || (falta(k) && !MODO_TESTE)) return true;
     const a = PAIS(), m = mundo(k);
-    J.janela((m ? 'Voltar para ' : 'Viajar para ') + (p.para || 'o ' + p.nome) + '?', `<p>O escritório ${a.em} fica guardado do jeito que está, parado no tempo. É só voltar para continuar de onde parou.</p>${m ? `<p>${p.nome}: o seu escritório está como você deixou.</p>` : `<p>Lá você abre um escritório do zero em <b>${p.cidades[0]}</b>, e tudo vale <b>${p.vezes}</b> mais, inclusive os preços.</p>`}<p>Diamantes, Super Gerentes, Passe VIP, conquistas e a sua vocação vão junto.</p>`,
+    J.janela((m ? 'Voltar para ' : 'Viajar para ') + (p.para || 'o ' + p.nome) + '?', `<p>O escritório ${a.em} fica com ${GLOBAL.nomeDir(paisAgora())}: a obra continua, e metade do que os coordenadores faturam (por até ${GLOBAL.horas(MUNDO.dirTeto)}) fica guardada até você voltar.</p>${m ? `<p>${p.nome}: ${GLOBAL.nomeDir(k)} espera você com o relatório.</p>` : `<p>Lá você abre um escritório do zero em <b>${p.cidades[0]}</b>, e tudo vale <b>${p.vezes}</b> mais, inclusive os preços.</p>`}<p>Diamantes, Super Gerentes, Passe VIP, conquistas e a sua vocação vão junto.</p>`,
       [['Agora não', 'no'], [m ? 'Voltar' : 'Embarcar', 'ok', () => J.viajar(k)]]);
     return true;
   }
@@ -260,7 +260,7 @@ const VIAGEM = (() => {
   const look = () => { const l = PAIS().looks; return l ? l[Math.floor(Math.random() * l.length)] : null; };
 
   return {
-    ligar: j => { J = j; }, LOCAIS, mudar, mundo, falta, liberado, fora, pass, tick, multRegra, obstaculo, pilula, metas, passo, conq, painel, abas, acao, vestir, adiante, pronto, mapa, carro, look, listaMissoes, limparRegra,
+    ligar: j => { J = j; }, LOCAIS, mudar, mundo, falta, liberado, fora, pass, tick, multRegra, obstaculo, pilula, metas, passo, conq, painel, abas, acao, vestir, adiante, pronto, mapa, carro, look, listaMissoes, limparRegra, bandeira,
     regra: V // para os testes
   };
 })();

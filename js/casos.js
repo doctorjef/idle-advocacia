@@ -166,15 +166,17 @@ const CASOS = (() => {
   // ---------- quando um caso chega ----------
   function novo(k) {
     const s = S(), p = pais(), vistos = s.casoV || (s.casoV = []);
-    let ops = CASOS_LISTA.filter(c => c.a < s.n && (!c.so || c.so.includes(p)));
+    let ops = CASOS_LISTA.filter(c => c.a < s.n && (!c.so || c.so.includes(p)) && (!c.dupla || GLOBAL.podeCaso(c, p)));
     if (!ops.length) return false;
     const frescos = ops.filter(c => !vistos.includes(c.k)); if (frescos.length) ops = frescos;
     // os casos típicos do país têm preferência
     const tip = ops.filter(c => c.so); if (tip.length && Math.random() < 0.5) ops = tip;
+    // 3.0: casos internacionais (js/global.js); quando a história pede um, ele tem a vez
+    const quer = GLOBAL.querCaso(), du = (quer ? CASOS_LISTA : ops).filter(c => c.dupla && GLOBAL.podeCaso(c, p)); if (du.length && (quer || Math.random() < 0.35)) ops = du;
     const c = k ? CASOS_LISTA.find(x => x.k === k) : ops[Math.floor(Math.random() * ops.length)];
     const emb = () => { const o = [0, 1, 2]; for (let i = 2; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[o[i], o[j]] = [o[j], o[i]]; } return o; };
     // et: 0 convite, 1 escolher a prova, 2 esperando a audiência, 3 pergunta, 4 frase final, 5 decidindo, 6 resultado
-    s.caso = { k: c.k, p, et: 0, esc: [], ord: [emb(), emb(), emb()], ate: 0 };
+    s.caso = { k: c.k, p, et: 0, esc: [], ord: [emb(), emb(), emb()], ate: 0 }; if (c.dupla) s.caso.k2 = GLOBAL.outro(c, p);
     vistos.push(c.k); if (vistos.length > 8) vistos.shift();
     s.casoT = 0; mini = false; pular(); if (window.SOM) SOM.sino(); botao(); return true;
   }
@@ -186,7 +188,7 @@ const CASOS = (() => {
     if (!s.caso) {
       s.casoT += dt;
       const obra = s.obra && (s.obra.fim - agora) / 1000 > CASO.obraMin;
-      if ((obra && s.casoT >= CASO.descanso) || s.casoT >= CASO.semObra) novo();
+      if ((obra && s.casoT >= CASO.descanso) || s.casoT >= CASO.semObra || (s.casoT >= 120 && GLOBAL.querCaso())) novo();
     } else if (!caso()) delete s.caso;                     // história que não existe mais: descarta sem prejuízo
     else if (s.caso.et === 2 && agora >= s.caso.ate) { s.caso.et = 3; mini = false; pular(); if (window.SOM) SOM.sino(); if (aberta) desenhar(); }
     else if (s.caso.et === 5 && agora >= s.caso.ate) { julgar(); if (aberta) desenhar(); }
@@ -204,6 +206,7 @@ const CASOS = (() => {
     delete s.caso; s.casoT = 0;
     s.cont.caso = (s.cont.caso || 0) + 1; s.cont['caso_' + c.p] = (s.cont['caso_' + c.p] || 0) + 1; // 2.8: também por país (missões)
     if (c.pts === 6) s.cont.caso3 = (s.cont.caso3 || 0) + 1; if (c.votos >= 9) s.cont.juri9 = (s.cont.juri9 || 0) + 1; if (c.votos === 12) s.cont.juri12 = (s.cont.juri12 || 0) + 1;
+    if (c.k2) GLOBAL.receberCaso(c);
     J().ganhar(c.v, 'caso especial “' + h.t + '”'); if (c.pts === 6 && J().confete) J().confete();
     if (window.SOM) SOM.fanfarra(); J().faixa(premioDe(c.pts)[2] + '!', '+' + R(c.v) + ' · ' + h.t);
     J().cache(); J().salvar(); botao();
@@ -220,7 +223,7 @@ const CASOS = (() => {
     const cartao = rc && !rc.hidden, cheio = cartao && !rc.classList.contains('rec');
     const some = !h || cheio;                              // com o cartão dos recursos aberto, espera a vez
     if (B.hidden !== some) B.hidden = some; if (some) return;
-    const [t, u] = c.et === 0 ? ['Caso especial', h.t] : c.et === 1 ? ['Escolha a prova', h.t] : c.et === 2 ? ['Audiência em ' + relogio(falta()), h.t]
+    const [t, u] = c.et === 0 ? [c.k2 ? 'Caso internacional' : 'Caso especial', h.t] : c.et === 1 ? ['Escolha a prova', h.t] : c.et === 2 ? ['Audiência em ' + relogio(falta()), h.t]
       : c.et === 5 ? [(c.p === 'us' ? 'Júri' : 'Juiz') + ' decidindo: ' + relogio(falta()), h.t] : c.et === 6 ? ['Saiu a decisão!', 'Toque para receber'] : ['Hora da audiência!', h.t];
     const a = B.querySelector('b'), b = B.querySelector('small'); if (a.textContent !== t) a.textContent = t; if (b.textContent !== u) b.textContent = u;
     B.classList.toggle('chama', c.et === 0 || c.et === 3 || c.et === 4 || c.et === 6); B.classList.toggle('mini', mini);
@@ -246,12 +249,12 @@ const CASOS = (() => {
   function desenhar() {
     const s = S(), c = s.caso, h = caso(); if (!h) return fechar();
     const E = c.p === 'us', titulo = h.t; let corpo = '', btn = [];
-    const cab = `<div class="cs-cab"><div class="cs-r">${HIST.rosto(h.r)}</div><div><b>${esc(nomeCli(h))}</b><small>${esc(SETORES[h.a].n)}</small></div><ol class="cs-et">${['Prova', 'Pergunta', 'Frase final'].map((x, k) => `<li class="${c.esc.length > k ? 'ok' : c.esc.length === k && c.et > 0 ? 'ag' : ''}">${x}</li>`).join('')}</ol></div>`;
+    const cab = `<div class="cs-cab"><div class="cs-r">${HIST.rosto(h.r)}</div><div><b>${esc(nomeCli(h))}</b><small>${c.k2 ? 'Caso internacional: ' + PAISES[c.p].nome + ' e ' + PAISES[c.k2].nome : esc(SETORES[h.a].n)}</small></div><ol class="cs-et">${['Prova', 'Pergunta', 'Frase final'].map((x, k) => `<li class="${c.esc.length > k ? 'ok' : c.esc.length === k && c.et > 0 ? 'ag' : ''}">${x}</li>`).join('')}</ol></div>`;
     // o que aconteceu com a última escolha
     const ultima = () => { const e = c.esc.length - 1; if (e < 0) return ''; const o = h[ET[e]][c.esc[e]]; return `<p class="cs-re ${FORCA[o[1]][0]}"><b>${FORCA[o[1]][1]}</b> ${esc(o[2])}</p>`; };
     const ops = (e, rot) => `<p class="cs-q">${rot}</p><div class="cs-ops">${c.ord[e].map(i => `<button type="button" data-c="${i}">${esc(h[ET[e]][i][0])}</button>`).join('')}</div>`;
     if (c.et === 0) {
-      corpo = cab + `<p>${esc(h.f)}</p><p class="nt">${E ? 'Quem decide é um júri de 12 pessoas.' : 'Quem decide é o juiz.'} Você faz 3 escolhas; quanto melhores, maior o prêmio: de ${R(rs() * CASO.premio[0][1])} a ${R(rs() * CASO.premio[3][1])}. Não dá para perder dinheiro.</p>`;
+      corpo = cab + `<p>${esc(h.f)}</p><p class="nt">${E ? 'Quem decide é um júri de 12 pessoas.' : 'Quem decide é o juiz.'} Você faz 3 escolhas; quanto melhores, maior o prêmio: de ${R(rs() * CASO.premio[0][1])} a ${R(rs() * CASO.premio[3][1])}. Não dá para perder dinheiro.${c.k2 ? GLOBAL.nota(c.k2) : ''}</p>`;
       btn = [['Agora não', 'no', recusar], ['Aceitar o caso', 'ok', () => { c.et = 1; abrir(); }]];
     } else if (c.et === 1) { corpo = cab + `<p>${esc(h.f)}</p>` + ops(0, 'Qual prova você apresenta?'); btn = [['Decidir depois', 'no']]; }
     else if (c.et === 2) { corpo = cab + ultima() + placar(pontos(), 6) + `<p>A audiência começa em <b id="casoRel">${relogio(falta())}</b>. Pode voltar ao escritório: o botão do caso avisa quando chegar a hora.</p>`; btn = [['Voltar ao escritório', 'ok']]; }
@@ -260,7 +263,7 @@ const CASOS = (() => {
     else if (c.et === 5) { corpo = cab + ultima() + placar(pontos(), 6) + `<p>${E ? 'O júri se reuniu numa sala fechada' : 'O juiz foi pensar'}. A decisão sai em <b id="casoRel">${relogio(falta())}</b>.</p>`; btn = [['Voltar ao escritório', 'ok']]; }
     else {
       const pr = premioDe(c.pts), min = tempoP(c.seg);
-      corpo = cab + placar(c.pts, 6, c.votos) + `<h3 class="cs-v">${pr[2]}!${c.votos ? ' ' + c.votos + ' de 12 votos' : ''}</h3><div class="big">${R(c.v)}</div><p class="nt">Prêmio do caso: ${min} do que o seu escritório fatura (${R(c.rs)} por segundo).${c.pts < 6 ? ' Com 3 escolhas certas, seriam ' + tempoP(CASO.premio[3][1]) + '.' : ' Três escolhas certas!'}</p>`;
+      corpo = cab + placar(c.pts, 6, c.votos) + `<h3 class="cs-v">${pr[2]}!${c.votos ? ' ' + c.votos + ' de 12 votos' : ''}</h3><div class="big">${R(c.v)}</div><p class="nt">Prêmio do caso: ${min} do que o seu escritório fatura (${R(c.rs)} por segundo).${c.pts < 6 ? ' Com 3 escolhas certas, seriam ' + tempoP(CASO.premio[3][1]) + '.' : ' Três escolhas certas!'}</p>${c.k2 ? GLOBAL.notaFim(c) : ''}`;
       btn = [['Receber ' + R(c.v), 'ok', receber]];
     }
     return [titulo, `<div class="caso">${corpo}</div>`, btn];

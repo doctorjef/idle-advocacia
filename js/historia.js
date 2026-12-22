@@ -132,7 +132,7 @@ const HIST = (() => {
   // ---------- as partes (mapas) e os capítulos ----------
   const PARTES = [
     { n: 'A primeira sala', mapa: 'cidade-natal', pronta: true },
-    { n: 'A cidade grande', mapa: 'capital' },
+    { n: 'O mundo é a cidade grande', mapa: 'mundo', pronta: true }, // 3.0: contada pelos países (js/historia2.js)
     { n: 'Na estrada', mapa: 'interior' },
     { n: 'O porto', mapa: 'porto' },
     { n: 'Brasília', mapa: 'brasilia' },
@@ -383,11 +383,28 @@ const HIST = (() => {
       ] }
   ];
 
+  // 3.0: a parte 2 (js/historia2.js) anda ao lado da parte 1: fora do Brasil, ou no Brasil depois do fim da parte 1.
+  // E() é o andamento da trilha de agora ({ cap, ini, ok, fj, feitos }) e LISTA(), os capítulos dela.
+  const CAPS2 = [];
+  const fora = () => !!window.VIAGEM && VIAGEM.fora();
+  const t2 = () => CAPS2.length > 0 && (fora() || h().cap > CAPS.length);
+  function p2() {
+    const H = h(); if (H.p2) return H.p2;
+    const e = H.p2 = { cap: 1, ini: 0, ok: [], fj: 0, feitos: {} }, s = S(); let n = 0;
+    // quem já andou pelos países antes da 3.0: os capítulos cumpridos ficam feitos (com os diamantes), e as cenas, em "Rever"
+    while (e.cap < CAPS2.length && CAPS2[e.cap - 1].m.every(m => feita(m, s))) { e.feitos[e.cap] = Date.now(); e.cap++; n++; }
+    if (n) { s.diam += 5 * n; fila.push({ p: [P.o('{voce}, a história continua, agora pelos países! Você já tinha cumprido ' + n + ' capítulo' + (n > 1 ? 's' : '') + ' da parte 2: ganhou ' + 5 * n + ' diamantes.'), P.o('Em História, no topo, toque em Rever para conhecer as cenas e fazer as escolhas, que também dão presente.')] }); }
+    return e;
+  }
+  const E = () => t2() ? p2() : h(), LISTA = () => t2() ? CAPS2 : CAPS;
+  const premioCap = c => c.premio || 5;
   // ---------- estado (fica no save, em S.hist2) ----------
   const novoH = () => ({ v: 1, parte: 1, mapa: 'cidade-natal', cap: 1, ini: 0, ok: [], fj: 0, feitos: {}, esc: {}, voc: null, imp: 0 });
   function h() { const s = S(); if (!s.hist2 || typeof s.hist2 !== 'object') s.hist2 = novoH(); return s.hist2; }
   const feita = (m, s) => { if (m.est && !temEst()) return true; const [a, b] = m.p(s); return a >= b; };
-  const capAtual = () => { const H = h(); return H.cap <= CAPS.length ? CAPS[H.cap - 1] : null; };
+  const capAtual = () => { const e = E(), l = LISTA(); return e.cap <= l.length ? l[e.cap - 1] : null; };
+  // o capítulo espera um país que ainda não chegou ao jogo
+  const espPais = c => !!(c && c.pais && PAISES[c.pais].breve);
 
   // ---------- a cena: retrato, nome e fala embaixo; escolhas em botões ----------
   let ativo = false, cena = null, pend = null, espera = 0, travaAte = 0, digit = null;
@@ -445,9 +462,11 @@ const HIST = (() => {
       if (p.card === 'fimParte' && !cena.replay) h().fimParte = 1;
       card.innerHTML = p.card === 'oab'
         ? `<small>Exame de Ordem · resultado final</small><div class="hist-lista"><span>…</span><span>…</span><b>${ICO.balanca} Seu nome está na lista!</b><span>…</span></div><h2>Aprovação na OAB</h2><p>Toque para continuar</p>`
-        : `<small>Fim da parte 1</small><h2>A primeira sala</h2><p class="hist-sub">Parte 2: <b>A cidade grande</b> · em breve</p><p>Toque para continuar</p>`;
+        : `<small>Fim da parte 1</small><h2>A primeira sala</h2><p class="hist-sub">Parte 2: <b>O mundo é a cidade grande</b></p><p>Toque para continuar</p>`;
+      if (p.card === 'carta7') card.innerHTML = `<small>Escrita por sete amigos</small><h2>A Carta dos Sete</h2>${HIST.cartao7()}<p>Toque para continuar</p>`;
+      if (p.card === 'fimParte2') card.innerHTML = `<small>Fim da parte 2</small><h2>O mundo é a cidade grande</h2><p class="hist-sub">A Rede está completa. O escritório continua.</p><p>Toque para continuar</p>`;
       card.hidden = false; caixa.hidden = true; el('.hist-pular').hidden = false;
-      if (!cena.replay && p.card === 'oab') { SOM.fanfarra(); G().confete && G().confete(); }
+      if (!cena.replay && p.card !== 'fimParte') { SOM.fanfarra(); G().confete && G().confete(); }
       return;
     }
     card.hidden = true; caixa.hidden = false;
@@ -466,7 +485,8 @@ const HIST = (() => {
     if (p.esc) {
       const H = h(), ja = H.esc[p.esc];
       // revendo a cena: mostra a resposta que o jogador já deu
-      if (cena.replay) { if (ja === undefined) return prox(); cena.passos.splice(cena.i + 1, 0, { q: 'eu', t: p.op[ja].t }, ...p.op[ja].r.map(x => ({ q: x[0], t: x[1] }))); return prox(); }
+      // 3.0: na parte 2, quem revê uma cena que não viu pode escolher (e ganha o presente)
+      if (cena.replay && !(ja === undefined && p.esc.startsWith('m_'))) { if (ja === undefined) return prox(); cena.passos.splice(cena.i + 1, 0, { q: 'eu', t: p.op[ja].t }, ...p.op[ja].r.map(x => ({ q: x[0], t: x[1] }))); return prox(); }
       escrever(el('.hist-tx p'), tx(p.t)); if (digit) digit.tudo();
       caixa.classList.add('escolha');
       p.op.forEach((o, j) => {
@@ -574,20 +594,20 @@ const HIST = (() => {
     tocar(CAPS[0].ini, () => { H.ini = 1; falaMissao(); });
   }
   function falaMissao() {
-    if (window.VIAGEM && VIAGEM.fora()) return;
-    const H = h(), c = capAtual(); if (!c) return;
+    if (fora() && !t2()) return;
+    const H = E(), c = capAtual(); if (!c) return;
     const j = c.m.findIndex((m, k) => !H.ok[k]);
     if (j < 0) return;
     const id = H.cap * 10 + j + 1;
     if (H.fj !== id) { H.fj = id; if (c.m[j].fala) G().fala('Dr. Otávio: ' + tx(c.m[j].fala), 9000); }
   }
   function concluir() {
-    const H = h(), s = S(), n = H.cap;
-    H.feitos[n] = Date.now(); s.diam += 5;
+    const H = E(), s = S(), n = H.cap, d2 = t2(), pr = premioCap(LISTA()[n - 1]);
+    H.feitos[n] = Date.now(); s.diam += pr;
     H.cap++; H.ini = 0; H.ok = []; H.fj = 0;
     SOM.fanfarra(); setTimeout(() => SOM.diamante(), 500);
-    G().faixa('Capítulo ' + n + ' concluído!', '+5 diamantes');
-    if (H.cap > CAPS.length) setTimeout(() => G().faixa('Parte 1 concluída!', 'A cidade grande: em breve'), 2800);
+    G().faixa('Capítulo ' + n + (d2 ? ' da parte 2' : '') + ' concluído!', '+' + pr + ' diamantes');
+    if (d2 ? H.cap > CAPS2.length : H.cap > CAPS.length) setTimeout(() => G().faixa(d2 ? 'Parte 2 concluída!' : 'Parte 1 concluída!', d2 ? 'A Rede está completa' : 'A história continua pelo mundo'), 2800);
     espera = Date.now() + 3200;
     G().salvar(); G().cache();
   }
@@ -602,25 +622,25 @@ const HIST = (() => {
   function tick(agora) {
     impulsoUI();
     if (!ativo || cena || bloqueado() || (Date.now() < espera && !agora)) return;
-    const s = S(), H = h();
+    const s = S(), H = E();
     if (pend) { const p = pend; pend = null; return tocar(p, () => falaMissao()); }
     if (fila.length) { const c = fila.shift(); return tocar(c.p, () => { falaMissao(); c.fim && c.fim(); }); }
-    if (window.VIAGEM && VIAGEM.fora()) return; // 2.6: fora do Brasil, a história espera
-    const c = capAtual(); if (!c) return;
+    if (fora() && !t2()) return; // 2.6: fora do Brasil, a parte 1 espera (3.0: anda a parte 2)
+    const c = capAtual(); if (!c || espPais(c) || (!H.ini && c.quando && !c.quando())) return;
     let nova = false;
     c.m.forEach((m, j) => {
       if (H.ok[j] || !feita(m, s)) return;
       H.ok[j] = 1; nova = true;
       if (H.ini && !(m.est && !temEst()) && c.m.some((x, k) => !H.ok[k])) {
         if (m.ok) G().fala('Dr. Otávio: ' + tx(m.ok), 9000);
-        else G().aviso('Missão do capítulo ' + H.cap + ' cumprida: ' + tx(m.t) + '.', 3500);
+        else G().aviso('Missão do capítulo ' + H.cap + (t2() ? ' da parte 2' : '') + ' cumprida: ' + tx(m.t) + '.', 3500);
         SOM.nivel();
       }
     });
     const tudo = c.m.every((m, j) => H.ok[j]);
     if (!H.ini) {
       // as missões já estavam cumpridas quando o capítulo começou: pula a abertura e vai direto ao fim
-      if (tudo) H.ini = 2;
+      if (tudo && !t2()) H.ini = 2; // 3.0: na parte 2 a abertura passa sempre (a trama está nela)
       else return tocar(c.ini, () => { H.ini = 1; falaMissao(); });
     }
     if (tudo) return tocar(c.fim || [], concluir);
@@ -635,67 +655,81 @@ const HIST = (() => {
     obra: () => { G().ir('andar', Math.min(S().n, 7)); G().selecionar({ k: 'abrir' }); },
     stars: () => G().selecionar({ k: 'stars' }),
     fil: () => G().selecionar({ k: 'filial' }),
+    pass: () => G().selecionar({ k: 'pass' }),
+    sede: () => G().selecionar({ k: 'sede' }),
     mis: () => G().selecionar({ k: 'missoes' }),
     est: () => { G().ir('est'); G().selecionar({ k: 'est' }); }
   };
   const alvoDe = m => typeof m.alvo === 'function' ? m.alvo(S()) : m.alvo;
   function irAlvo(a) {
-    if (typeof a === 'object' && a) a = alvoDe(a);
+    if (typeof a === 'object' && a) { if (a.pais && a.pais !== paisAgora()) return G().selecionar({ k: 'pass' }); a = alvoDe(a); } // 3.0: missão de outro país
     if (!a) return;
     if (a.startsWith('sala')) { const i = +a.slice(4); G().ir('andar', i); G().selecionar({ k: 'set', i }); if (i === 0 && !S().set[0].mgr && S().tut < 1) G().tocarSala(0); return; }
     ALVO_FN[a] && ALVO_FN[a]();
   }
   function missaoAtual() {
-    if (window.VIAGEM && VIAGEM.fora()) return null;
-    const H = h(), c = capAtual(); if (!c || !H.ini || cena) return null;
+    if (fora() && !t2()) return null;
+    const H = E(), c = capAtual(); if (!c || !H.ini || cena || espPais(c)) return null;
     const j = c.m.findIndex((m, k) => !H.ok[k]);
     return j < 0 ? null : { c, j, m: c.m[j] };
   }
   const progTxt = (m, s) => { if (m.um) return ''; const [a, b] = m.p(s); return ' (' + (m.din ? R(Math.min(a, b)) + ' de ' + R(b) : Math.min(a, b) + ' de ' + b) + ')'; };
   // urgente = capítulos 1 a 4 (no lugar do tutorial, com prioridade); depois, só quando não há dica mais importante
   function passo(urgente) {
-    if (window.VIAGEM && VIAGEM.fora()) return urgente || cena ? null : VIAGEM.passo();
+    // 3.0: na parte 2, primeiro a missão que dá para fazer aqui; se a do capítulo for em outro país, vale a missão do país
+    if (t2()) {
+      if (urgente || cena) return null;
+      const x = missaoAtual(), aqui = x && (!x.m.pais || x.m.pais === paisAgora()), v = fora() && !aqui ? VIAGEM.passo() : null;
+      if (v || !x) return v;
+      return ['Parte 2, capítulo ' + E().cap + ' · ' + tx(x.m.t) + progTxt(x.m, S()), () => irAlvo(x.m), true, 'm' + E().cap + '.' + x.j];
+    }
     const x = missaoAtual(); if (!x) return null;
     const H = h(); if (urgente !== undefined && urgente !== (H.cap <= 4)) return null;
     return ['Capítulo ' + H.cap + ' · ' + tx(x.m.t) + progTxt(x.m, S()), () => irAlvo(x.m), true, 'h' + H.cap + '.' + x.j];
   }
-  function alvo() { const x = missaoAtual(); return x && h().cap <= 8 ? alvoDe(x.m) : null; }
+  function alvo() { const x = missaoAtual(); return x && !t2() && h().cap <= 8 ? alvoDe(x.m) : null; }
 
   // ---------- painel "História" ----------
   const fmtD = x => x < 1e6 ? Math.floor(x).toLocaleString('pt-BR') : fmt(x);
   const barra = f => `<div class="prog"><i style="width:${(100 * Math.min(1, f)).toFixed(1)}%"></i></div>`;
   function painel() {
-    const H = h(), s = S(), c = capAtual();
-    let x = `<div class="ph"><div><h2>${ICO.livro} História</h2><p class="sb">Parte 1: ${PARTES[0].n} · ${Math.min(H.cap - 1, CAPS.length)} de ${CAPS.length} capítulos</p></div><button class="x" id="pX">Fechar</button></div>`;
-    if (window.VIAGEM && VIAGEM.fora()) x += `<div class="hist-atual"><small>Você está ${PAIS().de}</small><b>A história espera no Brasil</b><span>Os capítulos continuam quando você voltar. Por enquanto, siga as missões daqui.</span></div>${VIAGEM.listaMissoes()}`;
+    const H = h(), e2 = E(), d2 = t2(), LS = LISTA(), s = S(), c = capAtual();
+    let x = `<div class="ph"><div><h2>${ICO.livro} História</h2><p class="sb">Parte ${d2 ? 2 : 1}: ${PARTES[d2 ? 1 : 0].n} · ${Math.min(e2.cap - 1, LS.length)} de ${LS.length} capítulos</p></div><button class="x" id="pX">Fechar</button></div>`;
+    if (c && espPais(c)) x += `<div class="hist-atual"><small>Capítulo ${e2.cap}</small><b>${esc(tx(c.t))}</b><span>Este capítulo se passa ${PAISES[c.pais].em || 'em outro país: ' + PAISES[c.pais].nome}, que chega em breve.</span></div>`;
     else if (c) {
-      x += `<div class="hist-atual"><small>Capítulo ${H.cap}</small><b>${esc(tx(c.t))}</b><span>Cumpra as missões para terminar o capítulo e ganhar <b>5 ${ICO.diam}</b>.</span></div><div class="mlista">`;
+      x += `<div class="hist-atual"><small>Capítulo ${e2.cap}${c.pais && c.pais !== paisAgora() ? ' · ' + PAISES[c.pais].nome : ''}</small><b>${esc(tx(c.t))}</b><span>Cumpra as missões para terminar o capítulo e ganhar <b>${premioCap(c)} ${ICO.diam}</b>.</span></div><div class="mlista">`;
       x += c.m.map((m, j) => {
         if (m.est && !temEst()) return '';
-        const [a, b] = m.p(s), ok = H.ok[j];
+        const [a, b] = m.p(s), ok = e2.ok[j];
         const val = m.um ? (ok ? 'Feito' : 'Falta fazer') : m.din ? R(Math.min(a, b)) + ' de ' + R(b) : fmtD(Math.min(a, b)) + ' de ' + fmtD(b);
         const bt = ok ? '<button class="hire" disabled>Feito ✓</button>' : m.alvo ? `<button class="hire" id="hI_${j}">Ir</button>` : '<span></span>';
         return `<div class="mis${ok ? ' feita' : ''}"><div class="mt"><b>${esc(tx(m.t))}</b><span>${val}</span></div>${bt}${barra(ok ? 1 : a / b)}</div>`;
       }).join('') + '</div>';
-      if (!H.ini) x += '<p class="nt">A cena deste capítulo começa em instantes.</p>';
-    } else x += `<div class="hist-atual"><small>Parte 1 concluída</small><b>${esc(PARTES[0].n)}</b><span>A parte 2, <b>${PARTES[1].n}</b>, chega em breve, com um mapa novo. Até lá, continue crescendo com as filiais.</span></div>`;
+      if (!e2.ini) x += '<p class="nt">' + (c.quando && !c.quando() ? 'A cena deste capítulo começa depois da primeira sentença ' + PAISES[c.pais].em + '.' : 'A cena deste capítulo começa em instantes.') + '</p>';
+    } else x += `<div class="hist-atual"><small>Parte ${d2 ? 2 : 1} concluída</small><b>${esc(PARTES[d2 ? 1 : 0].n)}</b><span>${d2 ? 'A Carta dos Sete está completa. As cenas ficam aqui embaixo, em Rever.' : 'A história continua nos outros países.'}</span></div>`;
+    if (fora()) x += VIAGEM.listaMissoes();
+    if (d2 && H.cap <= CAPS.length) x += `<p class="nt">A parte 1 espera você no Brasil, no capítulo ${H.cap}.</p>`;
+    else if (!d2 && H.p2 && H.p2.cap <= CAPS2.length) x += `<p class="nt">A parte 2 espera você nos outros países, no capítulo ${H.p2.cap}.</p>`;
     if (H.voc) x += `<p class="nt">Sua vocação: <b>${VOC[H.voc].t}</b> · ${VOC[H.voc].b}.</p>`;
     if (H.imp > Date.now()) x += `<p class="nt">Impulso ativo: tudo rende 2× por mais ${fmtT((H.imp - Date.now()) / 1000)}.</p>`;
-    x += `<h3 class="sub">Capítulos</h3><div class="hist-caps">` + CAPS.map((k, i) => {
-      const n = i + 1, feito = H.feitos[n], atual = n === H.cap;
-      return `<div class="hist-cap${feito ? ' feito' : ''}${atual ? ' atual' : ''}"><span>${n}</span><b>${feito || atual ? esc(tx(k.t)) : '???'}</b>${feito ? `<button class="x" id="hR_${n}">Rever</button>` : atual && H.ini ? `<button class="x" id="hR_${n}">Rever</button>` : ''}</div>`;
+    const caps = (l, e, pre) => '<div class="hist-caps">' + l.map((k, i) => {
+      const n = i + 1, feito = e.feitos[n], atual = n === e.cap;
+      return `<div class="hist-cap${feito ? ' feito' : ''}${atual ? ' atual' : ''}"><span>${n}</span><b>${feito || atual ? esc(tx(k.t)) : '???'}</b>${feito || (atual && e.ini) ? `<button class="x" id="hR_${pre}${n}">Rever</button>` : ''}</div>`;
     }).join('') + '</div>';
-    x += `<h3 class="sub">Próximas partes</h3><p class="nt">${PARTES.slice(1).map((p, i) => '<b>' + (i + 2) + '</b> ' + p.n).join(' · ')}: cada uma com um mapa novo, em breve.</p>`;
+    if (H.p2) x += (d2 ? '' : '<h3 class="sub">Parte 1</h3>' + caps(CAPS, H, '')) + '<h3 class="sub">Parte 2</h3>' + caps(CAPS2, H.p2, 'b') + (d2 ? '<h3 class="sub">Parte 1</h3>' + caps(CAPS, H, '') : '');
+    else x += '<h3 class="sub">Capítulos</h3>' + caps(CAPS, H, '');
+    x += `<h3 class="sub">Próximas partes</h3><p class="nt">${PARTES.map((p, i) => p.pronta ? '' : '<b>' + (i + 1) + '</b> ' + p.n).filter(Boolean).join(' · ')}: em breve.${H.p2 ? '' : ' A parte 2, <b>' + PARTES[1].n + '</b>, começa quando você viajar para outro país.'}</p>`;
     return x;
   }
   function rever(n) {
-    const c = CAPS[n - 1]; if (!c || cena) return;
-    const H = h();
+    const b = String(n)[0] === 'b', l = b ? CAPS2 : CAPS; n = +String(n).replace('b', '');
+    const c = l[n - 1]; if (!c || cena) return;
+    const H = b ? p2() : h();
     tocar(n === H.cap ? c.ini : c.ini.concat(c.fim || []), null, { replay: true });
   }
   // botões do painel (o jogo repassa os cliques que começam com "h")
   function acao(id) {
-    if (id.startsWith('hR_')) { rever(+id.slice(3)); return true; }
+    if (id.startsWith('hR_')) { rever(id.slice(3)); return true; }
     if (id.startsWith('hI_')) { const c = capAtual(), m = c && c.m[+id.slice(3)]; if (m) { G().selecionar(null); irAlvo(m); } return true; }
     return false;
   }
@@ -726,7 +760,7 @@ const HIST = (() => {
   // ícone do botão "História" (livro)
   ICO.livro = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v15H5.5C4.7 19 4 19.7 4 20.5z" fill="#f2e6c8"/><path d="M20 5.5c0-.8-.7-1.5-1.5-1.5H13v15h5.5c.8 0 1.5.7 1.5 1.5z" fill="#fffaf0"/><path d="M12 5v15M4 5.5V20.5M20 5.5V20.5" stroke="#7d1d35" stroke-width="1.6" stroke-linecap="round"/><path d="M6.5 8h2.5M6.5 11h2.5M15 8h2.5M15 11h2.5" stroke="#c9a227" stroke-width="1.3" stroke-linecap="round"/><path d="M15.5 4v6l1.5-1.2L18.5 10V4" fill="#c9302c"/></svg>';
 
-  return { ligar, abertura, tick, cena: cenaAvulsa, passo, alvo, painel, acao, mult, multCons, multJul, CAPS, PARTES, PERS, emCena: () => !!cena, estado: h, rosto };
+  return { ligar, abertura, tick, cena: cenaAvulsa, passo, alvo, painel, acao, mult, multCons, multJul, CAPS, CAPS2, cap2: () => { const c = t2() && capAtual(), e = c && E(); return c && e.ini && !espPais(c) ? { c, e } : null; }, PARTES, PERS, emCena: () => !!cena, estado: h, rosto };
 })();
 
 window.HIST = HIST;

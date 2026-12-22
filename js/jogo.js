@@ -42,7 +42,7 @@ const AUTO = [
 const fmtD = x => x < 1e6 ? Math.floor(x).toLocaleString('pt-BR') : fmt(x);
 const st = k => (S.stars && S.stars[k]) || 0;
 const caixaIni = () => PAIS().caixa || 10; // 2.6: dinheiro para começar numa cidade (vezes o bônus)
-const multG = () => bonusRep(S.rep) * rendaCid(S.filial) * (1 + st('honor')) * (window.ESTAC ? ESTAC.mult(S) : 1);
+const multG = () => bonusRep(S.rep) * rendaCid(S.filial) * (1 + st('honor')) * (window.ESTAC ? ESTAC.mult(S) : 1) * GLOBAL.mult(); // 3.0: o bônus mundial (js/global.js)
 let semEv = false;
 const evK = k => !semEv && S.ev && S.ev.k === k;
 // 1.7 relógio do expediente (js/expediente.js): plantão a 70% e recesso; com o jogo fechado (semEv) não conta
@@ -621,7 +621,7 @@ function ganhar(v, x, y, z, de) {
   if (x !== undefined) pop('+' + R(v), x, y, z);
 }
 let explica = 0;
-const vezesFilial = (rep, fil) => bonusRep(rep) * rendaCid(fil) * (1 + st('honor'));
+const vezesFilial = (rep, fil) => bonusRep(rep) * rendaCid(fil) * (1 + st('honor')) * GLOBAL.mult();
 function explicarFilial() {
   if (!explica || pausaRec()) return;
   if (VIAGEM.fora()) fala('Primeira sentença: ' + R(explica) + '! Em ' + nomeCidade(S.filial) + ', cada petição vale ' + fmt(vezesFilial(S.rep, S.filial)) + (vezesFilial(S.rep, S.filial) >= 1e6 ? ' de vezes' : '×') + ' o que valia no seu primeiro escritório. Os preços também subiram.', 12000);
@@ -1143,6 +1143,7 @@ function painel() {
       <p class="nt">${temCidade(S.filial + 1) ? `Você <b>mantém</b>: diamantes, Super Gerentes, Passe VIP e reputação. <b>Recomeça</b>: dinheiro, andares, níveis, coordenadores e automações. Cada estrela vem do que você faturou nesta cidade (${R(S.life)}).` : VIAGEM.adiante()}</p>
       <div class="bt">${!temCidade(S.filial + 1) ? `<button class="up" id="vA_pass"><small>${VIAGEM.pronto() ? 'O próximo país está aberto' : 'Veja o que falta para o próximo país'}</small><b>Ver o Passaporte</b></button>` : ''}<button class="up" id="fA" ${temCidade(S.filial + 1) ? '' : 'style="display:none"'} ${pode ? '' : 'disabled'}><small>${pode ? 'Abrir filial em' : S.n < falta ? `Precisa construir até o ${ANDAR_NOME(falta - 1)}` : 'Precisa faturar ' + R(1e6 * PAIS().ganho) + ' nesta cidade'}</small><b>${cidade(S.filial + 1).replace('Filial ', '')}</b></button></div>`;
   } else if (sel.k === 'pass') h = VIAGEM.painel();
+  else if (sel.k === 'sede') h = GLOBAL.painel();
   else if (sel.k === 'recep') h = painelRecep();
   else if (sel.k === 'missoes') h = painelMissoes();
   else if (sel.k === 'hist' && window.HIST) h = HIST.painel();
@@ -1666,7 +1667,7 @@ function acao(e) {
   if (id === 'histB') return selecionar({ k: 'hist' });
   if (id === 'podT') return poderTodos();
   if (id === 'velB') return VELO.tocar();
-  if (VIAGEM.acao(id)) { cacheP = ''; return; }
+  if (VIAGEM.acao(id) || GLOBAL.acao(id)) { cacheP = ''; return; }
   if (window.ESTAC && ESTAC.acao(id)) { cacheP = ''; return; }
   if (/^h[RI]_/.test(id) && window.HIST && HIST.acao(id)) { cacheP = ''; return; }
   if (id === 'mA_dia' || id === 'mA_conq') { abaMis = id.slice(3); cacheP = ''; return painel(); }
@@ -1754,9 +1755,20 @@ function viajar(para) {
   const P = VIAGEM.pass(); if (para !== 'br' && !P.vis[para]) P.vis[para] = Date.now();
   zerarContas(); VIAGEM.limparRegra();
   cardRec = null; cartao(); // 2.9: a caixa de decisão (recurso, acordo) é a de lá, com a moeda de lá
+  const ob = S.obra && Date.now() >= S.obra.fim ? S.obra.i : 0; // 3.0: a obra que ficou pronta com o diretor
   salvar(); checarObra(false); syncAgentes(); selecionar(null); aplicarNomes(); enquadrar(); auraN = -1;
   FX.confete(9, 3, 70); SOM.fanfarra(); faixa(v.novo ? PAIS().nome + '!' : 'De volta ' + PAIS().de, nomeCidade(S.filial));
+  if (!v.novo) GLOBAL.voltar(para, v.saiu, ob);
   if (v.novo && PAIS().chegada && window.HIST) HIST.cena(PAIS().chegada, () => fala(PAIS().regra.icone + ' ' + PAIS().regra.nome + ': ' + PAIS().regra.frase, 9000));
+}
+// 3.0: quanto um escritório fatura por segundo com os coordenadores (a mesma conta do jogo fechado), mesmo o de outro país
+function ritmoDe(w) {
+  const g = S, ev = semEv; S = w; semEv = true;
+  try {
+    let prod = 0; for (let i = 0; i < S.n; i++) if (S.set[i].mgr) prod += ritmoSetor(i);
+    const v = Math.min(prod, expAberta() ? (S.prot.mgr ? ritmoProt() : 0) : Infinity, forumAberto() ? (S.forum.mgr ? ritmoForum() : 0) : Infinity);
+    return v > 0 && isFinite(v) ? v : 0;
+  } finally { S = g; semEv = ev; }
 }
 function maleta() {
   let prod = 0; for (let i = 0; i < S.n; i++) prod += ritmoSetor(i);
@@ -2024,12 +2036,12 @@ function quadro(agora) {
   if (longe) { const k = sol.target.position.x + ',' + sol.target.position.y + ',' + sol.shadow.camera.right; tSombra -= fd; if (tSombra <= 0 || k !== solAnt) { solAnt = k; tSombra = 2; render.shadowMap.needsUpdate = true; } }
   // 2.5: o mapa segue a cidade do jogo salvo; 2.6: e o país (com fórum, bandeira e preços das placas)
   const mp = VIAGEM.mapa(); if (CENARIO.filial !== mp) { CENARIO.trocar(mp); VIAGEM.vestir(); if (window.ESTAC) ESTAC.precos(); render.shadowMap.needsUpdate = true; }
-  FX.upd(fd, S.n, fd * VELOC);
+  FX.upd(fd, S.n, fd * VELOC); GLOBAL.telhado(fd);
   LEVE.ver(cam, !longe && QUAL.sombra > 0);
   render.render(cena, cam);
   if (LEVE.etiquetas(agora, CAM.tx + '|' + CAM.ty + '|' + CAM.d + '|' + W + 'x' + H + '|' + OV.childElementCount, etqA > 0 || POPS.length)) { etqZoom(); etiquetas(); hud(); VIAGEM.pilula(); }
   if (agora - ultPainel > 250) { ultPainel = agora; painel(); }
-  if (agora - ultMeta > 1000) { ultMeta = agora; checarMetas(true); if (window.HIST) HIST.tick(); CASOS.tick(); if (S.volta) mostrarVolta(); explicarFilial(); }
+  if (agora - ultMeta > 1000) { ultMeta = agora; checarMetas(true); if (window.HIST) HIST.tick(); CASOS.tick(); GLOBAL.tick(); if (S.volta) mostrarVolta(); explicarFilial(); }
   requestAnimationFrame(quadro);
 }
 
@@ -2096,6 +2108,7 @@ Object.assign(window.JOGO, {
     : onde === 'est' ? (window.ESTAC && ESTAC.irEst()) : onde === 'rua' ? irPara(17, 2.5) : onde === 'predio' ? enquadrar(true) : onde === 'perto' ? enquadrar() : onde === 'cob' ? irPara(9, yCob() + 1.5) : onde === 'andar' ? (i ? irPara(9, yA(i) + 1.5) : irJuizado()) : null
 });
 VIAGEM.ligar({ S: () => S, selecionar, aviso, faixa, janela, pop, viajar, carros: () => CARROS }); // 2.6
+GLOBAL.ligar({ S: () => S, selecionar, aviso, faixa, janela, ritmoDe, telaLivre, ganhar: (v, de) => { window.JOGO.ganhar(v, de); ganhos.pop(); } }); // 3.0: o relatório do diretor não entra na média do "faturando"
 // para testes no navegador: abrir com ?dev
 if (/[?&]dev/.test(location.search)) window.DEV = { CAM, irPara, S: () => S, FX, selecionar, ADV, faixa, pop, render, enquadrar, syncAgentes, salvar, EST, COR, fala, quadro, ritmoSetor, ritmoProt, ritmoForum, podeObra, viajar, offline, consulta, CLI, CARROS };
 // o estacionamento (js/estacionamento.js) usa estas

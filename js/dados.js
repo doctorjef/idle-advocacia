@@ -32,11 +32,16 @@ const cidade = f => PAIS().cidades[f] || 'Filial nº ' + f; // 2.6: do país em 
 //   obra: a obra leva 3×, 5× e 7× o tempo da sede nas cidades 2, 3 e 4 (daí em diante fica em 7×)
 //   areas: quantas áreas cabem em cada cidade (térreo + 4, 5, 6 e 7 andares)
 const RITMO = { rep: 0.1, pot: 0.42, dobra: 2, preco: 6, obra: 2, areas: [5, 6, 7, 8] };
+// 3.0: o escritório global, também num lugar só (js/global.js).
+//   andar/pais: bônus mundial por andar construído em qualquer país, e a mais por país completo; cidadesBR: no Brasil contam as 4 primeiras
+//   dirParte/dirTeto: o que o diretor guarda enquanto o jogador está em outro país (parte do faturamento, por no máximo tantos segundos)
+//   obraTeto: nenhuma obra leva mais que isto (antes, os últimos andares levavam 14, 20 e até 28 horas)
+const MUNDO = { andar: 0.01, pais: 0.05, cidadesBR: 4, dirParte: 0.5, dirTeto: 8 * 3600, obraTeto: 12 * 3600 };
 let filialAgora = () => 0; // o js/jogo.js liga na cidade do jogo aberto
 const bonusRep = rep => 1 + RITMO.rep * Math.pow(rep, RITMO.pot);
 const precoCid = () => custoCid(filialAgora()); // 2.6: no Brasil, 6× por cidade; nos outros países, js/paises.js
 const areasMax = f => daCidade(PAIS().areas || RITMO.areas, f);
-const obraSeg = (i, f) => OBRA_SEG[i] * (PAIS().obra ? daCidade(PAIS().obra, f) : 1 + RITMO.obra * Math.min(f, 3));
+const obraSeg = (i, f) => Math.min(MUNDO.obraTeto, OBRA_SEG[i] * (PAIS().obra ? daCidade(PAIS().obra, f) : 1 + RITMO.obra * Math.min(f, 3)));
 const precoAndar = i => SETORES[i].u * precoCid();
 // para abrir a próxima cidade: na sede, até o 3º andar (como na história); nas filiais, até o último andar liberado
 const areasFilial = f => f === 0 && paisAgora() === 'br' ? 4 : areasMax(f);
@@ -186,7 +191,7 @@ const RECEP_ITENS = [
 // com o prêmio em diamantes (pequena 50, média 100, grande 150 a 200). Quem pulou versões recebe
 // as notas e os prêmios das que faltaram, juntos. Para lançar uma versão: subir VERSAO_JOGO e
 // DATA_VERSAO e acrescentar a nota no FIM da lista (texto simples, sem emoji).
-const VERSAO_JOGO = '2.9', DATA_VERSAO = '22/12/2026';
+const VERSAO_JOGO = '3.0', DATA_VERSAO = '22/12/2026';
 const NOTAS = [
   { v: '0.6', data: '21/12/2026', premio: 150, titulo: 'Eventos, missões e conquistas', itens: [
     'Eventos de 5 minutos começam sozinhos: Semana da Conciliação, Mutirão do INSS, Plantão Judiciário e Dia do Cliente.',
@@ -394,4 +399,15 @@ NOTAS.push({ v: '2.9', data: '22/12/2026', premio: PREMIO_29, titulo: 'Japão, E
   'O jogo ficou mais leve, com o mesmo desenho. Para gastar menos bateria, ligue a "Economia de bateria" no menu, em Opções.',
   'Corrigido: fora do Brasil, a Expedição e o fórum mostravam um valor pequeno demais em "Leva por viagem".',
   'Corrigido: ao viajar, a caixa de recurso ou acordo continuava com o processo e a moeda do país anterior.'
+] });
+
+// nota da versão 3.0 (js/global.js e js/historia2.js): 10 diamantes, como toda nota de versão
+const PREMIO_30 = 10;
+NOTAS.push({ v: '3.0', data: '22/12/2026', premio: PREMIO_30, titulo: 'O escritório global', itens: [
+  'Tudo o que você constrói, em qualquer país, agora ajuda todos os seus escritórios. Veja em Filiais, na aba Sede mundial.',
+  'Quando você viaja, a obra continua, e o parceiro do lugar guarda parte do faturamento para a sua volta.',
+  'Doze casos internacionais: dois países trabalham juntos, e os dois recebem.',
+  'História, parte 2: a mala do Dr. Otávio e a Carta dos Sete, em 18 capítulos pelos países.',
+  'As obras mais longas agora levam no máximo 12 horas.',
+  'Uma tela nova, "Ver os marcos", mostra todos os prédios que você já construiu.'
 ] });
