@@ -724,10 +724,10 @@ const FORUM_G = new THREE.Group(); cena.add(FORUM_G);
   fr.position.set(28.3, 5.56, -4.6); fr.castShadow = true; fr.receiveShadow = true; FORUM_G.add(fr);
   BJ.malha(MT.janelaLuz, false, FORUM_G);
 }
-placa('FÓRUM DA COMARCA', 8.4, 0.46, 28.3, 5.1, 5.47, '#e0d9c8', '#3a2d1a');
+const FORUM_PLACA = placa('FÓRUM DA COMARCA', 8.4, 0.46, 28.3, 5.1, 5.47, '#e0d9c8', '#3a2d1a');
 alvo(22.8, 33.8, 0, 7, -4.6, 7.4, { k: 'forum' });
-// mastro com a bandeira
-{ const B = Bloco(); B.cil(0.05, 0.05, 7, 0xcfcfcf, 34.4, 3.5, 6.6, 8); B.cx(1.3, 0.85, 0.02, 0x1f8a3a, 35.1, 6.4, 6.6); B.cx(0.55, 0.55, 0.03, 0xf2c230, 35.1, 6.4, 6.6, 0, 0, Math.PI / 4); B.malha(MAT_V, true); }
+// mastro com a bandeira (2.6: nos outros países, o fórum, a placa e o mastro são os de js/pais-XX.js)
+const MASTRO = (() => { const B = Bloco(); B.cil(0.05, 0.05, 7, 0xcfcfcf, 34.4, 3.5, 6.6, 8); B.cx(1.3, 0.85, 0.02, 0x1f8a3a, 35.1, 6.4, 6.6); B.cx(0.55, 0.55, 0.03, 0xf2c230, 35.1, 6.4, 6.6, 0, 0, Math.PI / 4); return B.malha(MAT_V, true); })();
 
 // ---------- destaque da parte escolhida (o chão brilha um pouco) ----------
 let DESTAQUE = null;

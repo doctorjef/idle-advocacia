@@ -558,6 +558,23 @@ body.em-cena #ov .lb.abre{visibility:hidden}
  #rcs .rcs-abre{font-size:11.5px}
 }
 @media (min-height:501px) and (min-width:641px){#tip{width:fit-content;max-width:min(620px,calc(100% - 24px));font-size:calc(15px*(.4 + .6*var(--k,1)))}}
+/* ---------- 2.6: Passaporte (js/paises.js) ---------- */
+.mundi{display:block;width:100%;height:auto;max-height:190px;border-radius:12px;background:light-dark(#cfe6f2,#1d3346)}
+.mundi path{fill:light-dark(#f3ead2,#4a5a4c);stroke:light-dark(#c9b98e,#66785f);stroke-width:.6}
+.mundi path.rt{fill:none;stroke:light-dark(#7d1d3588,#f3c85677);stroke-width:1;stroke-dasharray:3 3}.mundi path.rt.foi{stroke:light-dark(#7d1d35,#f3c856);stroke-width:1.8;stroke-dasharray:none}
+.mundi text{font:700 11px Rubik,sans-serif;fill:var(--ink);paint-order:stroke;stroke:light-dark(#cfe6f2,#1d3346);stroke-width:3px}
+.pn{stroke:#fff;stroke-width:1.4}.pn.aqui{fill:#2d8a55}.pn.pode{fill:#e9b53a}.pn.fecha,.pn.breve{fill:#8a929c}
+.bd{width:30px;height:20px;border-radius:3px;flex:none;box-shadow:0 0 0 1px #0003}
+.vcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.vca{display:grid;gap:6px;align-content:start;background:var(--wall2);border-radius:14px;padding:11px 12px}.vca.aqui{box-shadow:inset 0 0 0 2px var(--gold)}
+.vct{display:flex;gap:10px;align-items:center}.vct h3{margin:0;font:700 17px Rubik,sans-serif}.vct h3 em{font:700 11px Inter,sans-serif;background:var(--gold);color:#3a2a00;border-radius:99px;padding:1px 7px}.vct span{font-size:12.5px;color:var(--mut)}
+.vca p{margin:0;font-size:13.5px;line-height:1.35;color:var(--mut)}.vca p b{color:var(--ink)}.vca p.fal{font-weight:700;color:var(--ink)}
+.vca button{display:grid;line-height:1.15;font-weight:700}.vca button small{font-size:11px;opacity:.9}
+.vbs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px}
+.vbr{display:grid;grid-template-columns:30px 1fr;gap:0 9px;align-items:center;background:var(--wall2);border-radius:10px;padding:6px 9px;opacity:.8}.vbr .bd{grid-row:span 2}.vbr b{font-size:13.5px}.vbr span{font-size:11.5px;color:var(--mut)}
+#tip .av svg{display:block;width:100%;height:100%;border-radius:50%}
+.regrap{background:linear-gradient(#ffe08a,#f0b323)}.regrap b{font-variant-numeric:tabular-nums}.regrap.desce{margin-top:32px}
+@media (max-height:500px) and (orientation:landscape){.mundi{max-height:none}.vcs{grid-template-columns:1fr;gap:7px}.vca{padding:8px 10px;gap:4px}.vca p{font-size:12px}.vct h3{font-size:15px}.vct span{font-size:11.5px}.vbs{grid-template-columns:1fr}.regrap.desce{margin-top:26px}}
 </style>
 </head>
 <body>
@@ -598,27 +615,29 @@ body.em-cena #ov .lb.abre{visibility:hidden}
 <script>
 if (!window.THREE) document.getElementById('carregando').textContent = 'Não foi possível carregar o 3D. Verifique a internet e abra de novo.';
 </script>
-<script src="js/dados.js?v=49"></script>
-<script src="js/opcoes.js?v=49"></script>
-<script src="js/mundo.js?v=49"></script>
-<script src="js/cenario.js?v=49"></script>
-<script src="js/pessoas.js?v=49"></script>
-<script src="js/GLTFLoader.js?v=49"></script>
-<script src="js/SkeletonUtils.js?v=49"></script>
-<script src="js/visual.js?v=49"></script>
-<script src="js/icones.js?v=49"></script>
-<script src="js/som.js?v=49"></script>
-<script src="js/efeitos.js?v=49"></script>
-<script src="js/estacionamento.js?v=49"></script>
-<script src="js/historia.js?v=49"></script>
-<script src="js/velocidade.js?v=49"></script>
-<script src="js/jogo.js?v=49"></script>
-<script src="js/expediente.js?v=49"></script>
+<script src="js/dados.js?v=50"></script>
+<script src="js/paises.js?v=50"></script>
+<script src="js/opcoes.js?v=50"></script>
+<script src="js/mundo.js?v=50"></script>
+<script src="js/cenario.js?v=50"></script>
+<script src="js/pessoas.js?v=50"></script>
+<script src="js/GLTFLoader.js?v=50"></script>
+<script src="js/SkeletonUtils.js?v=50"></script>
+<script src="js/visual.js?v=50"></script>
+<script src="js/icones.js?v=50"></script>
+<script src="js/som.js?v=50"></script>
+<script src="js/efeitos.js?v=50"></script>
+<script src="js/estacionamento.js?v=50"></script>
+<script src="js/historia.js?v=50"></script>
+<script src="js/velocidade.js?v=50"></script>
+<script src="js/pais-pt.js?v=50"></script>
+<script src="js/jogo.js?v=50"></script>
+<script src="js/expediente.js?v=50"></script>
 <script>
 document.querySelectorAll('[data-ic]').forEach(e => e.insertAdjacentHTML('afterbegin', ICO[e.dataset.ic]));
 { const h = document.getElementById('hud'), f = () => document.documentElement.style.setProperty('--hudh', h.offsetHeight + 'px'); new ResizeObserver(f).observe(h); f(); }
 </script>
-<script src="js/menu.js?v=49"></script>
-<script src="js/atualizacao.js?v=49"></script>
+<script src="js/menu.js?v=50"></script>
+<script src="js/atualizacao.js?v=50"></script>
 </body>
 </html>

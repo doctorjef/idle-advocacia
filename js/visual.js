@@ -61,10 +61,29 @@ const VISUAL = (() => {
   }
 
   const lin = h => new THREE.Color(h).convertSRGBToLinear();
+  // 2.6: onde ficam o tronco, o pescoço e o alto da cabeça de um modelo (medido uma vez, no boneco parado)
+  function medidas(M) {
+    if (M.med) return M.med;
+    const P = M.geo.attributes.position, cx = { roupa: [], cabelo: [] };
+    for (let k = 0; k < P.count; k++) { const n = NCAT[M.cat[k]], q = n === 'roupa2' ? 'roupa' : n; if (cx[q]) cx[q].push([P.getX(k), P.getY(k), P.getZ(k)]); }
+    const lim = (l, e) => { let a = Infinity, b = -Infinity; l.forEach(v => { a = Math.min(a, v[e]); b = Math.max(b, v[e]); }); return [a, b]; };
+    const eixo = [0, 1, 2].map(e => { const t = lim(cx.roupa.concat(cx.cabelo), e); return t[1] - t[0]; });
+    // o eixo da altura é o que separa melhor o cabelo da roupa
+    const med = (l, e) => l.reduce((a, v) => a + v[e], 0) / Math.max(1, l.length), dif = [0, 1, 2].map(e => (med(cx.cabelo, e) - med(cx.roupa, e)) / (eixo[e] || 1)), alt = dif.reduce((a, v, e) => Math.abs(v) > Math.abs(dif[a]) ? e : a, 0), sg = Math.sign(dif[alt]) || 1;
+    const outros = [0, 1, 2].filter(e => e !== alt), lar = eixo[outros[0]] > eixo[outros[1]] ? outros[0] : outros[1];
+    const ra = lim(cx.roupa, alt), rl = lim(cx.roupa, lar), ca = lim(cx.cabelo, alt), meio = (rl[0] + rl[1]) / 2, meia = (rl[1] - rl[0]) / 2;
+    const get = [k => P.getX(k), k => P.getY(k), k => P.getZ(k)];
+    const alto = (k, l) => { const f = (get[alt](k) - l[0]) / (l[1] - l[0] || 1); return sg > 0 ? f : 1 - f; };
+    return (M.med = (k, n, col, cac, boi) => {
+      if (n === 'roupa' || n === 'roupa2') { const d = Math.abs(get[lar](k) - meio) / meia; if (cac && alto(k, ra) > 0.86 && d < 0.32) return cac; if (col && d < 0.4) return col; }
+      else if (n === 'cabelo' && boi && alto(k, ca) > 0.55) return boi;
+      return null;
+    });
+  }
   // pinta os vértices de um modelo com as cores da pessoa (cache: quem veste igual usa a mesma peça)
   function geoCores(nome, o) {
     const M = MOD[nome];
-    const chave = nome + '|' + [o.camisa, o.calca, o.pele, o.cabelo, o.gravata].join(',');
+    const chave = nome + '|' + [o.camisa, o.calca, o.pele, o.cabelo, o.gravata, o.colete, o.cachecol, o.boina].join(',');
     if (CORES[chave]) return CORES[chave];
     const terno = !!(o.gravata || o.terno), roupa = lin(o.camisa ?? 0x2a2f38);
     if (terno) roupa.offsetHSL(0, -0.12, -0.015); // ternos um pouco mais sóbrios (a cor do cargo continua reconhecível)
@@ -74,8 +93,11 @@ const VISUAL = (() => {
       camisa: lin(0xf3f0e8), gravata: lin(o.gravata ?? 0x6a1c30), sapato: lin(terno ? 0x17130f : 0x2b2622),
     };
     const cor = new Float32Array(M.cat.length * 3);
+    // 2.6: colete (só o tronco), cachecol (em volta do pescoço) e boina (alto da cabeça): pintura, sem peça a mais
+    const ext = o.colete || o.cachecol || o.boina ? medidas(M) : null, cCol = o.colete && lin(o.colete), cCac = o.cachecol && lin(o.cachecol), cBoi = o.boina && lin(o.boina);
     for (let k = 0; k < M.cat.length; k++) {
-      const c = tab[NCAT[M.cat[k]]];
+      let c = tab[NCAT[M.cat[k]]];
+      if (ext) c = ext(k, NCAT[M.cat[k]], cCol, cCac, cBoi) || c;
       if (c) { cor[k * 3] = c.r; cor[k * 3 + 1] = c.g; cor[k * 3 + 2] = c.b; }
       else { cor[k * 3] = M.base[k * 3]; cor[k * 3 + 1] = M.base[k * 3 + 1]; cor[k * 3 + 2] = M.base[k * 3 + 2]; }
     }

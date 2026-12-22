@@ -90,7 +90,7 @@ const CENARIO = (() => {
   const faixa = (x0, x1, z0, z1, cor, y = -0.05) => b.B.cx(x1 - x0, 0.1, z1 - z0, cor, (x0 + x1) / 2, y - 0.05, (z0 + z1) / 2);
   // o fundo da rua do lado, de z −20 até onde a cidade pedir
   function ruaFundo(zFim = -132.8) {
-    const c = -20 - zFim, m = (zFim - 20) / 2;
+    cfg.rua = zFim; const c = -20 - zFim, m = (zFim - 20) / 2;
     b.A.cx(3.8, 0.1, c, 0xffffff, 20.7, -0.06, m, 0, 0, 0, [1, c / 4]);
     b.B.cx(0.18, 0.16, c, 0xbab4a8, 18.8, 0.02, m); b.B.cx(0.18, 0.16, c, 0xbab4a8, 22.6, 0.02, m);
     for (let z = -20; z > zFim + 2; z -= 4) b.B.cx(0.14, 0.02, 2, 0xf0f0f0, 20.7, 0.0, z);
@@ -752,13 +752,18 @@ const CENARIO = (() => {
   // ---------- ordem das cidades (a mesma de CIDADES, em js/dados.js) ----------
   const ORDEM = ['interior', 'curitiba', 'floripa', 'portoalegre', 'saopaulo', 'rio', 'bh', 'brasilia', 'salvador', 'recife', 'manaus', 'fortaleza', 'belem', 'goiania', 'saoluis', 'cuiaba'];
   // acabaram as cidades com nome: os mapas das filiais se repetem em rodízio (a sede não entra)
-  const mapaDe = f => ORDEM[f < ORDEM.length ? Math.max(0, f | 0) : 1 + (f - 1) % (ORDEM.length - 1)];
+  // 2.6: também aceita o nome do mapa (os outros países, registrados com CENARIO.registrar)
+  const mapaDe = f => typeof f === 'string' ? f : ORDEM[f < ORDEM.length ? Math.max(0, f | 0) : 1 + (f - 1) % (ORDEM.length - 1)];
 
   function apagar() {
     if (!G) return;
     cena.remove(G); G.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     limpar.forEach(o => o.dispose()); limpar = []; andam = []; luzes.length = 0; AG = ESP = LUZ = G = null;
   }
+  // 2.6: os mapas dos outros países ficam em js/pais-XX.js. registrar('lisboa', T => ({ ceu, neblina, f() { ... } })),
+  // onde T são as ferramentas de desenho daqui (T.b são os blocos do mapa que está sendo montado)
+  const FERR = { get b() { return b; }, terreno, faixa, ruaFundo, avenida, agua, espuma, arv, coqueiro, araucaria, mata, calcadas, corMorro, morro, serra, predio, telhado, casa, igreja, casco, veleiro, telaVela, guardaSol, poste, postes, anda, lados, fileira, lago, noAlto, luzes, claro, sr, um, qtd, VERDES };
+  const registrar = (nome, f) => { MAPAS[nome] = f(FERR); };
   function trocar(f) {
     const nome = mapaDe(f);
     filial = f; if (G && cfg.nome === nome) return;
@@ -803,6 +808,6 @@ const CENARIO = (() => {
     return cor;
   };
 
-  return { trocar, upd, tingir, corCeu, mapaDe, get filial() { return filial; }, get grupo() { return G; } };
+  return { registrar, trocar, upd, tingir, corCeu, mapaDe, get rua() { return cfg.rua; }, get filial() { return filial; }, get grupo() { return G; } };
 })();
 window.CENARIO = CENARIO;

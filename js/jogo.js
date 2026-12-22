@@ -8,6 +8,7 @@ const $ = id => document.getElementById(id);
 const SAVE = 'idleAdvocacia.v3', SAVE_07 = 'idleAdvocacia.v2', COPIA_07 = 'idleAdvocacia.copia-0.7';
 let S;
 filialAgora = () => (S && S.filial) || 0;
+paisAgora = () => (S && PAISES[S.pais] && !PAISES[S.pais].breve && S.pais) || 'br'; // 2.6 (js/paises.js)
 const novo = () => ({
   v: 3, cash: 10, life: 0, last: Date.now(), n: 1,
   set: SETORES.map(() => ({ lvl: 1, mgr: false, ab: { u: 0, c: 0 }, pile: 0 })),
@@ -40,13 +41,15 @@ const AUTO = [
 ];
 const fmtD = x => x < 1e6 ? Math.floor(x).toLocaleString('pt-BR') : fmt(x);
 const st = k => (S.stars && S.stars[k]) || 0;
-const multG = () => bonusRep(S.rep) * Math.pow(RITMO.dobra, S.filial) * (1 + st('honor')) * (window.ESTAC ? ESTAC.mult(S) : 1);
+const caixaIni = () => PAIS().caixa || 10; // 2.6: dinheiro para começar numa cidade (vezes o bônus)
+const multG = () => bonusRep(S.rep) * rendaCid(S.filial) * (1 + st('honor')) * (window.ESTAC ? ESTAC.mult(S) : 1);
 let semEv = false;
 const evK = k => !semEv && S.ev && S.ev.k === k;
 // 1.7 relógio do expediente (js/expediente.js): plantão a 70% e recesso; com o jogo fechado (semEv) não conta
 const velExp = () => !semEv && window.EXPD ? EXPD.vel() : 1;
 const velExpJ = () => !semEv && window.EXPD ? EXPD.velJul() : 1;
-const multEv = i => (evK('conc') ? 2 : 1) * (evK('inss') && i === S.ev.i ? 5 : 1);
+const regraP = () => semEv ? 1 : VIAGEM.multRegra(); // 2.6: a regra própria do país (o elétrico de Portugal)
+const multEv = i => regraP() * (evK('conc') ? 2 : 1) * (evK('inss') && i === S.ev.i ? 5 : 1);
 // modo história (js/historia.js): vocação e impulso das escolhas
 const multH = () => window.HIST ? HIST.mult() : 1;
 const valorEf = (i, L) => valorPeca(i, L) * multG() * multEv(i) * (S.rec && S.rec.itens.torre ? 1.5 : 1) * multH();
@@ -58,22 +61,22 @@ let ritmoC = 0;
 const itRec = k => !!(S.rec && S.rec.itens[k]);
 const nRecep = L => (L >= REC_BALCAO) + (L >= 50) + (L >= 100);
 const proxRecep = L => [REC_BALCAO, 50, 100].find(x => x > L);
-const consulta = L => Math.max(1, ritmoC * 0.06) * (1 + 0.02 * (L - 1)) * (itRec('cafe') ? 1.5 : 1) * (itRec('aqua') ? 2 : 1) * (window.HIST ? HIST.multCons() : 1);
-const intervaloCli = L => Math.max(1, Math.max(2.5, 9 - Math.log10(S.life + 10)) / ((1 + 0.01 * Math.min(L, 200)) * (itRec('totem') ? 1.3 : 1))) * (L < REC_BALCAO ? 2 : 1) / velExp();
+const consulta = L => Math.max(PAIS().ganho, ritmoC * 0.06) * (1 + 0.02 * (L - 1)) * (itRec('cafe') ? 1.5 : 1) * (itRec('aqua') ? 2 : 1) * (window.HIST ? HIST.multCons() : 1);
+const intervaloCli = L => Math.max(1, Math.max(2.5, 9 - Math.log10(S.life / PAIS().ganho + 10)) / ((1 + 0.01 * Math.min(L, 200)) * (itRec('totem') ? 1.3 : 1))) * (L < REC_BALCAO ? 2 : 1) / velExp();
 const fatorSuper = L => (1 + 0.5 * st('capt')) * (itRec('tv') ? 1.5 : 1) * (itRec('out') ? 2 : 1) * (1 + 0.002 * Math.min(L, 250)) * (window.ESTAC ? ESTAC.fatorSuper() : 1);
 const tetoOff = () => Math.min(24 * 3600, TETO_OFF * (1 + st('plant')));
-const repGanho = () => Math.floor(Math.sqrt(S.life / 1e6));
+const repGanho = () => Math.floor(Math.sqrt(S.life / PAIS().ganho / 1e6)); // 2.6: na mesma medida em todos os países
 const prazoEf = (i, L) => prazo(i, L) * (S.auto.pet ? 0.75 : 1) / (1 + 0.25 * st('prazo')) / velExp();
 const velEf = L => velTrab(L) * (S.auto.log ? 1.25 : 1) * (1 + 0.1 * st('logi'));
-const capP = L => capProt(L) * (S.auto.log ? 1.5 : 1) * multG() * (1 + st('logi')) * (evK('conc') ? 2 : 1) * multH();
-const capF = L => capForum(L) * (S.auto.log ? 1.5 : 1) * multG() * (1 + st('logi')) * (evK('conc') ? 2 : 1) * multH();
+const capP = L => capProt(L) * (S.auto.log ? 1.5 : 1) * multG() * (1 + st('logi')) * (evK('conc') ? 2 : 1) * regraP() * multH();
+const capF = L => capForum(L) * (S.auto.log ? 1.5 : 1) * multG() * (1 + st('logi')) * (evK('conc') ? 2 : 1) * regraP() * multH();
 const velJulBase = () => (S.vip > Date.now() ? 2 : 1) * (S.superG ? 1.5 : 1) * (1 + 0.5 * st('jul')) * (window.HIST ? HIST.multJul() : 1);
 const velJul = () => velJulBase() * (ativo(S.forum) ? 2 : 1) * (evK('plant') ? 3 : 1) * velExpJ();
 const ativo = u => Date.now() < u.ab.u;
 // a próxima obra de andar: a área de cima precisa da 4ª mesa e a Expedição precisa existir
 const cheio = () => S.n >= areasMax(S.filial); // 2.3: já tem todos os andares liberados nesta cidade
-const cidadeDoAndar = n => { let f = 0; while (areasMax(f) <= n && f < 9) f++; return cidade(f).replace('Filial ', ''); };
-const podeFilial = () => S.n >= areasFilial(S.filial) && repGanho() >= 1;
+const cidadeDoAndar = n => { let f = 0; while (areasMax(f) <= n && f < 9) f++; return nomeCidade(f); };
+const podeFilial = () => temCidade(S.filial + 1) && S.n >= areasFilial(S.filial) && repGanho() >= 1;
 const podeObra = () => !cheio() && !S.obra && nAdv(S.set[S.n - 1].lvl) >= 4 && expAberta();
 const nomeAdv = () => (S.trat || 'Dr.') + ' ' + (S.adv || 'Advogado');
 
@@ -318,8 +321,9 @@ class Cliente {
   constructor(vip, de) {
     const esq = Math.random() < 0.5, x0 = esq ? -34 : 54, x1 = esq ? 54 : -34, zc = esq ? CALC_IDA : CALC_VOLTA;
     this.vip = vip;
+    const look = VIAGEM.look() || { camisa: sorte(ROUPAS), calca: sorte(CALCAS) }; // 2.6: as roupas do país
     this.p = vip ? new Pessoa({ camisa: 0x1c1f24, calca: 0x1c1f24, pele: sorte(PELES), cabelo: sorte(CABELOS), gravata: 0xc9a227, carga: 'maleta' })
-      : new Pessoa({ camisa: sorte(ROUPAS), calca: sorte(CALCAS), pele: sorte(PELES), cabelo: sorte(CABELOS) });
+      : new Pessoa({ ...look, pele: sorte(PELES), cabelo: sorte(CABELOS) });
     if (vip) { this.p.carga.visible = true; this.lb = etq('pw sg'); this.lb.classList.add('urg'); this.lb.inn.textContent = 'Super cliente'; }
     this.ag = de ? new Agente(this.p, de.x, de.z, de.vel, 0) : new Agente(this.p, x0, zc, vip ? 2.0 : 1.4 + Math.random() * 0.4, 0);
     this.fim = false;
@@ -348,6 +352,11 @@ const ROTAS_CARRO = [
   [{ x: 19.9, z: -130 }, { x: 19.9, z: 10.6 }, { x: 18.4, z: 12 }, { x: -90, z: 12 }],
   [{ x: 110, z: 12 }, { x: 24, z: 12 }, { x: 21.5, z: 10.4 }, { x: 21.5, z: -130 }]
 ];
+// 2.6: onde a rua do lado acaba na avenida do fundo (cidades com praia ou rio atrás), o carro vem e vai por ela
+function rotaCarro(r) {
+  const f = CENARIO.rua; if (!(f > -60)) return r;
+  return r.flatMap(p => p.z !== -130 ? [p] : p === r[0] ? [{ x: -120, z: f - 1 }, { x: 18.4, z: f - 1 }, { x: 19.9, z: f + 0.6 }] : [{ x: 21.5, z: f + 0.6 }, { x: 23, z: f - 1 }, { x: 140, z: f - 1 }]);
+}
 const GEO_CARRO = {};
 function geoCarro(cor) {
   if (GEO_CARRO[cor]) return GEO_CARRO[cor];
@@ -362,11 +371,11 @@ function geoCarro(cor) {
 const naFaixa = (x, z) => x > 18.6 && x < 22.8 && z > 7.4 && z < 10.6;
 class Carro {
   constructor() {
-    this.r = sorte(ROTAS_CARRO); this.k = 1; this.x = this.r[0].x; this.z = this.r[0].z;
+    this.r = rotaCarro(sorte(ROTAS_CARRO)); this.k = 1; this.x = this.r[0].x; this.z = this.r[0].z;
     this.vmax = 6 + Math.random() * 3; this.v = this.vmax;
     const g = this.g = new THREE.Group();
     const cor = sorte([0x9a2a2a, 0x2c4a6e, 0xc8c8c8, 0xeeeeee, 0x2a2e34, 0x3f6f5f, 0x6a6a72]);
-    const m = new THREE.Mesh((typeof VISUAL !== 'undefined' && VISUAL.geoCarro(cor)) || geoCarro(cor), MAT_V); m.castShadow = true; g.add(m); // 1.1: carro baixado, se houver
+    const m = new THREE.Mesh(VIAGEM.carro() || (typeof VISUAL !== 'undefined' && VISUAL.geoCarro(cor)) || geoCarro(cor), MAT_V); m.castShadow = true; g.add(m); // 1.1: carro baixado, se houver
     FX.farol(g); g.position.set(this.x, 0, this.z); g.rotation.y = Math.atan2(-(this.r[1].z - this.z), this.r[1].x - this.x); cena.add(g);
   }
   upd(dt, gente) {
@@ -374,7 +383,7 @@ class Carro {
     const ux = dx / (d || 1), uz = dz / (d || 1);
     // olha 6 m à frente: se a faixa tem gente e o carro ainda não entrou nela, para
     const frente = naFaixa(this.x + ux * 5.5, this.z + uz * 5.5) || naFaixa(this.x + ux * 3, this.z + uz * 3);
-    const vipFrente = typeof VISUAL !== 'undefined' && VISUAL.obstaculo(this.x + ux * 7.5, this.z + uz * 7.5); // 1.1: carrão parado à frente
+    const vipFrente = VIAGEM.obstaculo(this.x + ux * 7.5, this.z + uz * 7.5) || typeof VISUAL !== 'undefined' && VISUAL.obstaculo(this.x + ux * 7.5, this.z + uz * 7.5); // 1.1: carrão parado à frente
     const alvo = (gente && frente && !naFaixa(this.x, this.z)) || vipFrente ? 0 : this.vmax;
     this.v += (alvo - this.v) * Math.min(1, dt * 4);
     const st = this.v * dt;
@@ -573,7 +582,7 @@ function painelRecep() {
     <p class="nt">${marco ? `Próxima novidade: <b>${marco[1]}</b> no nível ${marco[0]}${marco[0] > recorde().rec ? ` (+${marco[2]} 💎)` : ''}.` : 'Todas as novidades da recepção já chegaram.'} Novidades: ${RECEP_MARCOS.map(m => (L >= m[0] ? '✓ ' : '') + m[1] + ' (' + m[0] + ')').join(' · ')}</p>
     <div class="bt"><button class="up" id="pU" ${S.cash < c ? 'disabled' : ''}><small>Melhorar ${L} → ${L2}</small><b>${R(c)}</b></button></div>
     <h3 class="sub">Itens da recepção · ${RECEP_ITENS.filter(x => itRec(x.k)).length} de ${RECEP_ITENS.length}</h3>
-    <div class="loja">${RECEP_ITENS.map(x => `<div class="item"><h3>${x.n}</h3><p>${x.d}</p>${itRec(x.k) ? '<button class="hire" disabled>Já instalado ✓</button>' : `<button class="up" id="ri_${x.k}" ${S.cash < x.c ? 'disabled' : ''}><small>Comprar</small><b>${R(x.c)}</b></button>`}</div>`).join('')}</div>`;
+    <div class="loja">${RECEP_ITENS.map(x => `<div class="item"><h3>${x.n}</h3><p>${x.d}</p>${itRec(x.k) ? '<button class="hire" disabled>Já instalado ✓</button>' : `<button class="up" id="ri_${x.k}" ${S.cash < custoFixo(x.c) ? 'disabled' : ''}><small>Comprar</small><b>${R(custoFixo(x.c))}</b></button>`}</div>`).join('')}</div>`;
 }
 
 // ---------- dinheiro ----------
@@ -583,14 +592,16 @@ let ganhos = [];
 let origem = null;
 function ganhar(v, x, y, z, de) {
   if (de && v >= 0.25 * S.cash && v >= 1) origem = { t: '+' + R(v) + ' · ' + de, ate: Date.now() + 4000 };
-  S.cash += v; S.life += v; S.lifeTot = (S.lifeTot || 0) + v; ganhos.push([Date.now(), v]);
+  // 2.6: o total de todos os países (lifeTot: missões e conquistas) fica sempre na medida do Brasil, em reais
+  S.cash += v; S.life += v; S.lifeTot = (S.lifeTot || 0) + v / PAIS().ganho; ganhos.push([Date.now(), v]);
   if (x !== undefined) pop('+' + R(v), x, y, z);
 }
 let explica = 0;
-const vezesFilial = (rep, fil) => bonusRep(rep) * Math.pow(RITMO.dobra, fil) * (1 + st('honor'));
+const vezesFilial = (rep, fil) => bonusRep(rep) * rendaCid(fil) * (1 + st('honor'));
 function explicarFilial() {
   if (!explica || pausaRec()) return;
-  fala('Dr. Otávio: ' + R(explica) + ' da primeira sentença daqui! Não veio da cidade antiga: com as suas ' + fmtD(S.rep) + ' estrelas de reputação, cada petição desta filial vale ' + fmt(vezesFilial(S.rep, S.filial)) + '×.', 14000);
+  if (VIAGEM.fora()) fala('Primeira sentença: ' + R(explica) + '! Em ' + nomeCidade(S.filial) + ', cada petição vale ' + fmt(vezesFilial(S.rep, S.filial)) + '× o que valia no seu primeiro escritório. Os preços também subiram.', 12000);
+  else fala('Dr. Otávio: ' + R(explica) + ' da primeira sentença daqui! Não veio da cidade antiga: com as suas ' + fmtD(S.rep) + ' estrelas de reputação, cada petição desta filial vale ' + fmt(vezesFilial(S.rep, S.filial)) + '×.', 14000);
   explica = 0;
 }
 function sentenca(v) {
@@ -616,7 +627,7 @@ function creditar(v, t, cls = 'pop tap', de = 'sentença') {
 // coordenador no fórum, sem resposta em REC.espera segundos, ele aplica a escolha padrão. Os processos
 // nos tribunais ficam em S.trib (até a 3ª instância). Com o jogo fechado, vale a escolha padrão.
 const TRIB = () => S.trib || (S.trib = []), DEC = () => S.dec || (S.dec = []);
-const nomesRec = a => REC_NOMES[a] || REC_NOMES[1];
+const nomesRec = a => PAIS().recursos || REC_NOMES[a] || REC_NOMES[1];
 const pctR = p => Math.round(p * 100) + '%';
 const PADRAO = { imp: 'rec', neg2: 'rec', ape: 'cr', pag: 'cum' };
 const SENT_PASSO = 3;
@@ -1028,7 +1039,7 @@ function barrinha() {
   else { const P = sel.k === 'prot'; u = P ? S.prot : S.forum; nome = P ? 'Expedição' : 'Fórum'; sub = `Nível ${u.lvl} · leva ${R((P ? capP : capF)(u.lvl))}` + (!P && S.jul.length ? ` · ${S.jul.length} em julgamento` : ''); c0 = (P ? PROT : FORUM).c; r = R_LOG; hire = P ? precoExp() : precoFor(); }
   const n = qtd(c0, r, u.lvl), c = custoN(c0, r, u.lvl, n), now = Date.now();
   let extra = '';
-  if (sel.k === 'recep') { const pode = RECEP_ITENS.some(x => !itRec(x.k) && S.cash >= x.c); extra = `<button class="hire${pode ? ' tem' : ''}" id="pMais"><small>Itens</small><b>${RECEP_ITENS.filter(x => itRec(x.k)).length}/${RECEP_ITENS.length}</b></button>`; }
+  if (sel.k === 'recep') { const pode = RECEP_ITENS.some(x => !itRec(x.k) && S.cash >= custoFixo(x.c)); extra = `<button class="hire${pode ? ' tem' : ''}" id="pMais"><small>Itens</small><b>${RECEP_ITENS.filter(x => itRec(x.k)).length}/${RECEP_ITENS.length}</b></button>`; }
   else if (!u.mgr) { if (S.cash >= hire) extra = `<button class="hire" id="pH"><small>Coordenador</small><b>${R(hire)}</b></button>`; }
   else { const on = now < u.ab.u, cd = now < u.ab.c; extra = `<button class="power${on ? ' on' : ''}" id="pP" ${cd && !on ? 'disabled' : ''}><small>${NOMES_PODER[sel.k]}</small><b>${on ? Math.ceil((u.ab.u - now) / 1000) + 's' : cd ? fmtT((u.ab.c - now) / 1000) : '2× agora'}</b></button>`; }
   return `<div class="mini"><div class="mi"><b>${nome}</b><span>${sub}</span></div><div class="mb"><button class="q" id="pQ" aria-label="Quantos níveis melhorar">${S.buy === 'max' ? 'MÁX' : '×' + S.buy}</button><button class="up" id="pU" ${S.cash < c ? 'disabled' : ''}><small>Melhorar${n > 1 ? ' +' + n : ''}</small><b>${R(c)}</b></button>${extra}<button class="x" id="pMais">Mais</button><button class="x" id="pX" aria-label="Fechar">✕</button></div></div>`;
@@ -1077,13 +1088,13 @@ function painel() {
     if (d && cheio()) h = `<div class="ph"><div><h2>${ANDAR_NOME(S.n)}: ${d.n}</h2><p class="sb">Nesta cidade o prédio vai até o ${ANDAR_NOME(areasMax(S.filial) - 1)}. O ${ANDAR_NOME(S.n)} é liberado na filial ${cidadeDoAndar(S.n)}.</p></div><button class="x" id="pX">Fechar</button></div><div class="bt"><button class="up" id="fil"><small>Próximo passo</small><b>Ver filiais</b></button></div>`;
     else if (d) {
       const req = requisitosObra(), ok = podeObra() && S.cash >= precoAndar(S.n);
-      h = `<div class="ph"><div><h2>${ANDAR_NOME(S.n)}: ${d.n}</h2><p class="sb">Cada andar novo é uma área do direito que rende bem mais que a de baixo. A primeira peça deste andar já vale ${R(d.b)}. Depois de pagar, a obra leva ${fmtT(obraSeg(S.n, S.filial))}.</p></div><button class="x" id="pX">Fechar</button></div>
+      h = `<div class="ph"><div><h2>${ANDAR_NOME(S.n)}: ${d.n}</h2><p class="sb">Cada andar novo é uma área do direito que rende bem mais que a de baixo. A primeira peça deste andar já vale ${R(d.b * PAIS().ganho)}. Depois de pagar, a obra leva ${fmtT(obraSeg(S.n, S.filial))}.</p></div><button class="x" id="pX">Fechar</button></div>
         <ul class="req">${req.map(([f, t]) => `<li class="${f ? 'ok' : ''}">${f ? '✓' : '🔒'} ${t}</li>`).join('')}</ul>
         <div class="bt"><button class="up" id="pA" ${ok ? '' : 'disabled'}><small>Começar a obra do andar</small><b>${R(precoAndar(S.n))}</b></button></div>`;
     } else h = `<div class="ph"><div><h2>Prédio completo</h2><p class="sb">Os 7 andares estão prontos. Agora dá para abrir uma filial em outra cidade e crescer ainda mais.</p></div><button class="x" id="pX">Fechar</button></div><div class="bt"><button class="up" id="fil"><small>Próximo passo</small><b>Ver filiais</b></button></div>`;
   } else if (sel.k === 'auto') {
     h = `<div class="ph"><div><h2>Automação do escritório</h2><p class="sb">Melhorias permanentes, pagas com honorários. Com elas, o escritório anda sozinho e o toque vira só um extra.</p></div><button class="x" id="pX">Fechar</button></div>
-      <div class="loja">${AUTO.map(a => `<div class="item"><h3>${a.n}</h3><p>${a.d}</p>${S.auto[a.k] ? '<button class="hire" disabled>Já instalado</button>' : `<button class="up" id="a_${a.k}" ${S.cash < a.c ? 'disabled' : ''}><small>Instalar</small><b>${R(a.c)}</b></button>`}</div>`).join('')}</div>`;
+      <div class="loja">${AUTO.map(a => `<div class="item"><h3>${a.n}</h3><p>${a.d}</p>${S.auto[a.k] ? '<button class="hire" disabled>Já instalado</button>' : `<button class="up" id="a_${a.k}" ${S.cash < custoFixo(a.c) ? 'disabled' : ''}><small>Instalar</small><b>${R(custoFixo(a.c))}</b></button>`}</div>`).join('')}</div>`;
   } else if (sel.k === 'loja') {
     const vipAte = S.vip > Date.now() ? new Date(S.vip).toLocaleDateString('pt-BR') : '';
     h = `<div class="ph"><div><h2>Loja</h2><p class="sb">Você tem <b>💎 ${fmtD(S.diam)}</b>${MODO_TESTE ? ' (modo de teste)' : ''}. Diamantes contratam Super Gerentes, aceleram obras e julgamentos e trocam por honorários. <b>Versão de teste: nada é cobrado.</b> A compra com dinheiro real entra na versão Android, pela Google Play.</p></div><button class="x" id="pX">Fechar</button></div>
@@ -1098,11 +1109,12 @@ function painel() {
       <div class="loja">${STARS.map(s => { const n = st(s.k), c = custoStar(s, n); return `<div class="item"><h3>${s.nome}</h3><p class="cargo">★ ${s.cargo}${n ? ' · nível ' + n : ''}</p><p>${n ? 'Agora: ' + s.d(n) : s.d(1)}</p>${n && n < STAR_MAX ? `<p class="preco">Próximo: ${s.d(n + 1)}</p>` : ''}${n >= STAR_MAX ? '<button class="hire" disabled>Nível máximo</button>' : `<button class="${n ? 'up' : 'dia'}" id="s_${s.k}" ${S.diam < c ? 'disabled' : ''}><small>${n ? 'Subir para o nível ' + (n + 1) : 'Contratar'}</small><b>💎 ${fmt(c)}</b></button>`}</div>`; }).join('')}</div>`;
   } else if (sel.k === 'filial') {
     const g = repGanho(), pode = podeFilial(), falta = areasFilial(S.filial), depois = vezesFilial(S.rep + g, S.filial + 1);
-    h = `<div class="ph"><div><h2>Filiais</h2><p class="sb">Abra uma filial em outra cidade: o prédio recomeça do térreo, as petições valem mais e cabem mais andares. Os preços também sobem.</p></div><button class="x" id="pX">Fechar</button></div>
-      <div class="st">${estat('Você está em', cidade(S.filial).replace('Filial ', ''), S.filial ? 'filial nº ' + S.filial : 'sede')}${estat('Reputação', S.rep + ' ★', 'bônus de +' + Math.round((bonusRep(S.rep) - 1) * 100) + '%')}${estat('Bônus de agora', '×' + fmt(multG()), 'em tudo que fatura')}${estat('Ao abrir a filial', '+' + g + ' ★', 'bônus vira ×' + fmt(depois))}</div>
+    h = `<div class="ph"><div><h2>Filiais</h2><p class="sb">Abra uma filial em outra cidade: o prédio recomeça do térreo, as petições valem mais e cabem mais andares. Os preços também sobem.</p></div><button class="x" id="pX">Fechar</button></div>${VIAGEM.abas('cid')}
+      <div class="st">${estat('Você está em', cidade(S.filial).replace('Filial ', ''), VIAGEM.fora() ? PAIS().nome : S.filial ? 'filial nº ' + S.filial : 'sede')}${estat('Reputação', S.rep + ' ★', 'bônus de +' + Math.round((bonusRep(S.rep) - 1) * 100) + '%')}${estat('Bônus de agora', '×' + fmt(multG()), 'em tudo que fatura')}${temCidade(S.filial + 1) ? estat('Ao abrir a filial', '+' + g + ' ★', 'bônus vira ×' + fmt(depois)) : ''}</div>
       <p class="nt">Você <b>mantém</b>: diamantes, Super Gerentes, Passe VIP e reputação. <b>Recomeça</b>: dinheiro, andares, níveis, coordenadores e automações. Cada estrela vem do que você faturou nesta cidade (${R(S.life)}).</p>
-      <div class="bt"><button class="up" id="fA" ${pode ? '' : 'disabled'}><small>${pode ? 'Abrir filial em' : S.n < falta ? `Precisa construir até o ${ANDAR_NOME(falta - 1)}` : 'Precisa faturar ' + R(1e6) + ' nesta cidade'}</small><b>${cidade(S.filial + 1).replace('Filial ', '')}</b></button></div>`;
-  } else if (sel.k === 'recep') h = painelRecep();
+      <div class="bt">${!temCidade(S.filial + 1) ? `<button class="up" id="vA_pass"><small>${cidade(S.filial)} é a última cidade daqui</small><b>Ver o Passaporte</b></button>` : ''}<button class="up" id="fA" ${temCidade(S.filial + 1) ? '' : 'style="display:none"'} ${pode ? '' : 'disabled'}><small>${pode ? 'Abrir filial em' : S.n < falta ? `Precisa construir até o ${ANDAR_NOME(falta - 1)}` : 'Precisa faturar ' + R(1e6 * PAIS().ganho) + ' nesta cidade'}</small><b>${cidade(S.filial + 1).replace('Filial ', '')}</b></button></div>`;
+  } else if (sel.k === 'pass') h = VIAGEM.painel();
+  else if (sel.k === 'recep') h = painelRecep();
   else if (sel.k === 'missoes') h = painelMissoes();
   else if (sel.k === 'hist' && window.HIST) h = HIST.painel();
   else if (sel.k === 'est' && window.ESTAC) h = ESTAC.painel();
@@ -1263,7 +1275,7 @@ function rodarEvento(dt) {
 // ---------- missões diárias ----------
 const hoje = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 const redondo = x => { if (x < 10) return Math.max(1, Math.round(x)); const p = Math.pow(10, Math.floor(Math.log10(x)) - 1); return Math.round(x / p) * p; };
-const ritmoJogo = () => Math.max(1, maleta() / 7200, ganhos.reduce((a, g) => a + g[1], 0) / 15 / VELOC);
+const ritmoJogo = () => Math.max(1, Math.max(maleta() / 7200, ganhos.reduce((a, g) => a + g[1], 0) / 15 / VELOC) / PAIS().ganho); // 2.6: na medida do Brasil, como lifeTot
 const valMis = k => k === 'sent' ? S.julgados : k === 'fat' ? (S.lifeTot || 0) : (S.cont[k] || 0);
 const temCoord = () => S.prot.mgr || S.forum.mgr || S.set.some((u, i) => i < S.n && u.mgr);
 const faltaCoord = () => (forumAberto() && !S.forum.mgr) || (expAberta() && !S.prot.mgr) || S.set.some((u, i) => i < S.n && !u.mgr);
@@ -1274,7 +1286,7 @@ const MIS = {
   poder: { t: n => n === 1 ? 'Use o poder de um coordenador' : `Use ${n} vezes o poder dos coordenadores`, s: 'O botão azul da barrinha.', a: [1, 3, 6], ok: temCoord },
   scli: { t: n => n === 1 ? 'Atenda 1 super cliente' : `Atenda ${n} super clientes`, s: 'Conta quando a petição do super cliente fica pronta.', a: [1, 2, 5] },
   coord: { t: () => 'Contrate um coordenador', a: [1, 1, 1], ok: faltaCoord },
-  fat: { t: n => 'Fature ' + R(n), a: [300, 900, 2400], x: ritmoJogo, ok: () => S.forum.mgr && (!expAberta() || S.prot.mgr) },
+  fat: { t: n => 'Fature ' + R(n * PAIS().ganho), a: [300, 900, 2400], x: ritmoJogo, ok: () => S.forum.mgr && (!expAberta() || S.prot.mgr) },
   sala: { t: () => 'Comece a obra de um andar novo', s: 'Conta quando a obra começa.', a: [1, 1, 1], ok: () => podeObra() && precoAndar(S.n) <= maleta() },
   ev: { t: () => 'Aproveite um evento até o fim', s: 'Fique no jogo até o relógio do evento acabar.', a: [1, 1, 1] },
   // 1.7: conta em S.cont.plant (js/expediente.js), quando o relógio passa das 8h depois de um plantão com o jogo aberto
@@ -1306,9 +1318,9 @@ function receberBonus() {
 }
 
 // ---------- conquistas ----------
-const valConq = g => g === 'pet' ? S.cont.pet : g === 'sent' ? S.julgados : g === 'fat' ? (S.lifeTot || 0) : g === 'salas' ? S.n
+const valConq = g => VIAGEM.conq(g) !== undefined ? VIAGEM.conq(g) : g === 'pet' ? S.cont.pet : g === 'sent' ? S.julgados : g === 'fat' ? (S.lifeTot || 0) : g === 'salas' ? S.n
   : g === 'car' ? Math.max(...S.set.slice(0, S.n).map(u => u.lvl)) : g === 'star' ? STARS.filter(s => st(s.k)).length
-  : g === 'fil' ? S.filial : g === 'ev' ? S.cont.ev : (S.cont[g] || 0);
+  : g === 'ev' ? S.cont.ev : (S.cont[g] || 0);
 function receberConq(k) {
   const c = CONQ.find(x => x.k === k); if (!c || S.conq[k] !== 1) return;
   S.conq[k] = 2; S.diam += c.pr; SOM.diamante(); aviso('+' + c.pr + ' diamantes!'); cacheP = '';
@@ -1325,6 +1337,7 @@ function checarMetas(avisar) {
   }
   S.mis.lista.forEach(m => { if (!m.av && misPronta(m)) { m.av = 1; if (avisar && S.tut >= 9) aviso('🏆 Missão cumprida: ' + MIS[m.k].t(m.alvo) + '. Toque em 🏆 para receber ' + PREMIO_MIS[m.t] + ' 💎.', 4500); } });
   CONQ.forEach(c => { if (!S.conq[c.k] && valConq(c.g) >= c.a) { S.conq[c.k] = 1; if (avisar && S.tut >= 9) { aviso('🏅 Conquista: ' + c.n + '! Toque em 🏆 para receber ' + c.pr + ' 💎.', 4500); FX.brilho(COFRE.x, COFRE.z, 10, 1.4); } } });
+  VIAGEM.metas(avisar); // 2.6: missões do país
   const n = premiosProntos(), b = $('misN'); txt(b, String(n)); b.hidden = !n;
 }
 
@@ -1346,7 +1359,7 @@ function painelMissoes() {
     const fim = new Date(); fim.setHours(24, 0, 0, 0);
     h += `<p class="nt">Novas missões em ${fmtT((fim - Date.now()) / 1000)} (à meia-noite).</p><div class="mlista">` + S.mis.lista.map((m, j) => {
       const p = progMis(m), d = MIS[m.k], pr = PREMIO_MIS[m.t];
-      const val = m.k === 'fat' ? R(p) + ' de ' + R(m.alvo) : fmtD(p) + ' de ' + fmtD(m.alvo);
+      const val = m.k === 'fat' ? R(p * PAIS().ganho) + ' de ' + R(m.alvo * PAIS().ganho) : fmtD(p) + ' de ' + fmtD(m.alvo);
       const bt = m.ok ? '<button class="hire" disabled>Recebido ✓</button>' : `<button class="dia" id="mR_${j}" ${misPronta(m) ? '' : 'disabled'}><small>Receber</small><b>💎 ${pr}</b></button>`;
       return `<div class="mis${m.ok ? ' feita' : ''}"><div class="mt"><b>${d.t(m.alvo)}</b><span>${NIVEL_MIS[m.t]}${d.s ? ' · ' + d.s : ''}</span></div>${bt}${barra(p / m.alvo)}<small class="mv">${val}</small></div>`;
     }).join('') + '</div>';
@@ -1358,7 +1371,7 @@ function painelMissoes() {
     if (prontas > 1) h += `<div class="bt"><button class="dia" id="cTodas"><small>${prontas} conquistas esperando</small><b>Receber todas</b></button></div>`;
     h += '<div class="cqs">' + CONQ.map(c => {
       const e = S.conq[c.k] || 0, v = Math.min(c.a, valConq(c.g));
-      const fim = e === 2 ? '<small class="ok">Recebida ✓</small>' : e === 1 ? `<button class="dia" id="cR_${c.k}"><small>Receber</small><b>💎 ${c.pr}</b></button>` : barra(v / c.a) + `<small>${c.g === 'fat' ? R(v) : fmtD(v)} de ${c.g === 'fat' ? R(c.a) : fmtD(c.a)} · 💎 ${c.pr}</small>`;
+      const fim = e === 2 ? '<small class="ok">Recebida ✓</small>' : e === 1 ? `<button class="dia" id="cR_${c.k}"><small>Receber</small><b>💎 ${c.pr}</b></button>` : barra(v / c.a) + `<small>${c.g === 'fat' ? RS(v) : fmtD(v)} de ${c.g === 'fat' ? RS(c.a) : fmtD(c.a)} · 💎 ${c.pr}</small>`;
       return `<div class="cq${e ? ' tem' : ''}${e === 1 ? ' pronta' : ''}"><b>${e ? '🏅' : '🔒'} ${c.n}</b><span>${c.d}</span>${fim}</div>`;
     }).join('') + '</div>';
   }
@@ -1386,8 +1399,8 @@ function porAbrir(pronto) {
   const k = CHIP_OBRA.inn._h + W + 'x' + H + ETQ_K; if (k !== MED.k) { MED.k = k; MED.bw = CHIP_OBRA.inn.offsetWidth; MED.bh = CHIP_OBRA.inn.offsetHeight; }
   let min = 8, max = dir, topo = MED.hud + 6;
   // perto do alto da tela, desvia da pílula do evento (à esquerda) e da do impulso (no meio)
-  const im = document.querySelector('.hist-imp'), ev = $('evb');
-  if (im && !im.hidden) topo += im.offsetHeight + 4;
+  const ev = $('evb');
+  document.querySelectorAll('.hist-imp').forEach(im => { if (!im.hidden) topo += im.offsetHeight + 4; });
   if (!ev.hidden && y - MED.bh < MED.hud + ev.offsetHeight + 12) min = ev.offsetWidth + 16;
   // preso no alto, fica à direita da coluna das plaquinhas dos andares
   if (alto && etqA < 1) min = Math.max(min, ...PLACAS.map(p => p._v ? p._x + p._w + 8 : 0));
@@ -1589,6 +1602,7 @@ function acao(e) {
   if (id === 'histB') return selecionar({ k: 'hist' });
   if (id === 'podT') return poderTodos();
   if (id === 'velB') return VELO.tocar();
+  if (VIAGEM.acao(id)) { cacheP = ''; return; }
   if (window.ESTAC && ESTAC.acao(id)) { cacheP = ''; return; }
   if (/^h[RI]_/.test(id) && window.HIST && HIST.acao(id)) { cacheP = ''; return; }
   if (id === 'mA_dia' || id === 'mA_conq') { abaMis = id.slice(3); cacheP = ''; return painel(); }
@@ -1614,9 +1628,9 @@ function acao(e) {
     return;
   }
   if (id === 'lH') { if (S.diam >= 10) { S.diam -= 10; ganhar(maleta(), COFRE.x, COFRE.y + 0.8, COFRE.z, 'maleta da Loja'); FX.moedas(7.75, 3, 5, maleta()); cacheP = ''; } return; }
-  if (id === 'fA') { const g = repGanho(); if (!podeFilial()) return; return janela('Abrir filial em ' + cidade(S.filial + 1).replace('Filial ', '') + '?', `<p>Você ganha <b>${g} estrelas de reputação</b> para o escritório todo. O dinheiro, os andares, os níveis, os coordenadores e as automações recomeçam do zero, e os processos em andamento ficam na cidade antiga. Diamantes, Super Gerentes e Passe VIP continuam.</p><p>Com as estrelas, cada petição da filial vai valer <b>${fmt(vezesFilial(S.rep + g, S.filial + 1))}×</b>. Em troca, salas, coordenadores e obras custam ${RITMO.preco}× mais que na cidade anterior, e o prédio vai até o ${ANDAR_NOME(areasMax(S.filial + 1) - 1)}.</p><p>Promoções, níveis de 10 em 10, novidades da recepção e andares prontos só dão diamantes de novo quando passarem do seu recorde.</p>`, [['Agora não', 'no'], ['Abrir a filial', 'ok', abrirFilial]]); }
-  if (id.startsWith('ri_')) { const x = RECEP_ITENS.find(y => 'ri_' + y.k === id); if (x && !itRec(x.k) && S.cash >= x.c) { S.cash -= x.c; S.rec.itens[x.k] = 1; syncRecepcao(true); SOM.fanfarra(); aviso(x.n + ' instalado! ' + x.d, 4000); cacheP = ''; } return; }
-  if (id.startsWith('a_')) { const a = AUTO.find(x => 'a_' + x.k === id); if (a && !S.auto[a.k] && S.cash >= a.c) { S.cash -= a.c; S.auto[a.k] = true; SOM.fanfarra(); faixa('Automação instalada!', a.n); if (a.k === 'rob') for (let i = 0; i < S.n; i++) S.set[i].mgr = true; syncCoord(); cacheP = ''; } return; }
+  if (id === 'fA') { const g = repGanho(); if (!podeFilial()) return; return janela('Abrir filial em ' + nomeCidade(S.filial + 1) + '?', `<p>Você ganha <b>${g} estrelas de reputação</b> para o escritório todo. O dinheiro, os andares, os níveis, os coordenadores e as automações recomeçam do zero, e os processos em andamento ficam na cidade antiga. Diamantes, Super Gerentes e Passe VIP continuam.</p><p>Com as estrelas, cada petição da filial vai valer <b>${fmt(vezesFilial(S.rep + g, S.filial + 1))}×</b>. Em troca, salas, coordenadores e obras custam ${NF1.format(custoCid(S.filial + 1) / custoCid(S.filial))}× mais que na cidade anterior, e o prédio vai até o ${ANDAR_NOME(areasMax(S.filial + 1) - 1)}.</p><p>Promoções, níveis de 10 em 10, novidades da recepção e andares prontos só dão diamantes de novo quando passarem do seu recorde.</p>`, [['Agora não', 'no'], ['Abrir a filial', 'ok', abrirFilial]]); }
+  if (id.startsWith('ri_')) { const x = RECEP_ITENS.find(y => 'ri_' + y.k === id); if (x && !itRec(x.k) && S.cash >= custoFixo(x.c)) { S.cash -= custoFixo(x.c); S.rec.itens[x.k] = 1; syncRecepcao(true); SOM.fanfarra(); aviso(x.n + ' instalado! ' + x.d, 4000); cacheP = ''; } return; }
+  if (id.startsWith('a_')) { const a = AUTO.find(x => 'a_' + x.k === id); if (a && !S.auto[a.k] && S.cash >= custoFixo(a.c)) { S.cash -= custoFixo(a.c); S.auto[a.k] = true; SOM.fanfarra(); faixa('Automação instalada!', a.n); if (a.k === 'rob') for (let i = 0; i < S.n; i++) S.set[i].mgr = true; syncCoord(); cacheP = ''; } return; }
   if (id === 'dO') { const c = custoObraD(); if (S.obra && (MODO_TESTE || S.diam >= c)) { if (!MODO_TESTE) S.diam -= c; S.obra.fim = Date.now(); } return; } // 2.4: no modo de teste não desconta
   if (id === 'dR') { if (S.trib && S.trib.length && S.diam >= 2) { S.diam -= 2; S.trib.forEach(p => { p.r = 0; }); } return; }
   if (id === 'dJ') { if (S.jul.length && S.diam >= 2) { S.diam -= 2; S.jul.forEach(l => { l.rest = 0; }); } return; }
@@ -1642,7 +1656,7 @@ let evFechado = false;
 $('evI').addEventListener('click', () => { abaMis = 'dia'; selecionar({ k: 'missoes' }); });
 $('evH').addEventListener('click', () => { abaMis = 'dia'; selecionar({ k: 'missoes' }); });
 $('evX').addEventListener('click', () => { evFechado = true; $('evb').hidden = true; });
-$('tipA').innerHTML = ICO.mentor;
+$('tipA').innerHTML = ICO.mentor; let rostoTip = '';
 $('tipX').addEventListener('click', e => { e.stopPropagation(); fecharDica(); });
 $('tip').addEventListener('click', () => { const f = $('tip')._fn; if (f) f(); });
 $('tip').addEventListener('keydown', e => { if (e.target.id !== 'tipX' && (e.key === 'Enter' || e.key === ' ') && $('tip')._fn) { e.preventDefault(); $('tip')._fn(); } });
@@ -1653,12 +1667,29 @@ function abrirFilial() {
   const g = repGanho(); if (!podeFilial()) return;
   recorde();
   const fica = { recorde: S.recorde, diam: S.diam, vip: S.vip, superG: S.superG, stars: S.stars, rep: S.rep + g, filial: S.filial + 1, lifeTot: S.lifeTot, julgados: S.julgados, buy: S.buy, tut: 9, cont: S.cont, conq: S.conq, mis: S.mis, ev: S.ev, nome: S.nome, adv: S.adv, trat: S.trat, hist: S.hist, hist2: S.hist2, notas: S.notas, expd: S.expd, vel: S.vel };
-  limparTudo(); S = Object.assign(novo(), fica); S.cash = 10 * multG(); S.fil1 = 1; explica = 0;
+  ['pais', 'mundos', 'pass'].forEach(k => { if (S[k]) fica[k] = S[k]; }); // 2.6: os outros países continuam guardados
+  limparTudo(); S = Object.assign(novo(), fica); S.cash = caixaIni() * multG(); S.fil1 = 1; explica = 0;
   zerarContas();
   salvar(); syncAgentes(); selecionar(null); aplicarNomes(); enquadrar();
   FX.confete(9, 3, 70); FX.confete(14.5, 3, 40);
-  pop('Nova filial: ' + cidade(S.filial).replace('Filial ', '') + '!', 9, 3.4, 5, 'pop tap urg'); SOM.fanfarra(); faixa('Nova filial!', cidade(S.filial).replace('Filial ', ''));
+  pop('Nova filial: ' + nomeCidade(S.filial) + '!', 9, 3.4, 5, 'pop tap urg'); SOM.fanfarra(); faixa('Nova filial!', nomeCidade(S.filial));
+  if (PAIS().novaCidade) fala(PAIS().novaCidade, 9000);
   if (!window.HIST) setTimeout(() => mentorJanela('Uma filial em ' + cidade(S.filial).replace('Filial ', '') + '!', `<p>Quem diria! O prédio recomeça do térreo, e aqui as petições valem mais. Os Super Gerentes vieram com você.</p>`, [['Vamos lá', 'ok']]), 1200);
+}
+// ---------- 2.6: viajar para outro país (js/paises.js) ----------
+// o escritório daqui fica guardado inteiro em S.mundos, parado, e o do outro país entra no lugar
+function viajar(para) {
+  if (!PAISES[para] || PAISES[para].breve || para === paisAgora() || S.volta) return;
+  recorde();
+  const v = VIAGEM.mudar(retrato(), para, novo);
+  limparTudo(); S = carregar(v.s); explica = 0;
+  if (v.novo) S.cash = caixaIni() * multG();
+  if (S.ev.k === 'inss') S.ev.i = Math.min(S.ev.i, S.n - 1);
+  const P = VIAGEM.pass(); if (para !== 'br' && !P.vis[para]) P.vis[para] = Date.now();
+  zerarContas(); VIAGEM.limparRegra();
+  salvar(); checarObra(false); syncAgentes(); selecionar(null); aplicarNomes(); enquadrar(); auraN = -1;
+  FX.confete(9, 3, 70); SOM.fanfarra(); faixa(v.novo ? PAIS().nome + '!' : 'De volta ' + PAIS().de, nomeCidade(S.filial));
+  if (v.novo && PAIS().chegada && window.HIST) HIST.cena(PAIS().chegada, () => fala(PAIS().regra.icone + ' ' + PAIS().regra.nome + ': ' + PAIS().regra.frase, 9000));
 }
 function maleta() {
   let prod = 0; for (let i = 0; i < S.n; i++) prod += ritmoSetor(i);
@@ -1789,7 +1820,7 @@ function tamanho() {
   render.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix();
 }
 function hud() {
-  txt($('cash'), R(S.cash)); txt($('diam'), fmtD(S.diam)); txt($('cidade'), cidade(S.filial) + (S.adv ? ' · ' + nomeAdv() : ''));
+  txt($('cash'), R(S.cash)); txt($('diam'), fmtD(S.diam)); txt($('cidade'), cidade(S.filial) + (VIAGEM.fora() ? ', ' + PAIS().nome : '') + (S.adv ? ' · ' + nomeAdv() : ''));
   const now = Date.now(); ganhos = ganhos.filter(g => now - g[0] < 15000);
   const deOnde = origem && now < origem.ate; $('rate').classList.toggle('de', !!deOnde);
   txt($('rate'), deOnde ? origem.t : 'faturando ' + R(ganhos.reduce((a, g) => a + g[1], 0) / 15) + '/s');
@@ -1799,7 +1830,11 @@ function hud() {
   eb.hidden = !e || evFechado;
   const [t, fn, mentor, chaveD] = dica(), tp = $('tip'), pn = $('painel');
   // o X e o retrato ficam parados; só o texto muda (senão o toque no X se perdia quando o relógio do texto andava)
-  htm($('tipT'), esc(t)); tp._k = chaveD; $('tipA').hidden = !(mentor && t); $('tipX').hidden = chaveD === 'ver'; tp.classList.toggle('ver', chaveD === 'ver');
+  htm($('tipT'), esc(t)); tp._k = chaveD; $('tipA').hidden = !(mentor && t);
+  // 2.6: nos outros países, quem fala é o parceiro de lá (menos quando a fala é do próprio Dr. Otávio)
+  const quem = PAIS().personagem && !/Dr\. Otávio/.test(t || '') ? PAIS().personagem : 'otavio';
+  if (quem !== rostoTip) { rostoTip = quem; $('tipA').innerHTML = quem === 'otavio' ? ICO.mentor : HIST.PERS[quem].svg(); }
+  $('tipX').hidden = chaveD === 'ver'; tp.classList.toggle('ver', chaveD === 'ver');
   tp.classList.toggle('mentor', !!(mentor && t));
   tp.hidden = !t || (W < 640 && !pn.hidden && !pn.classList.contains('compacto')); tp._fn = fn; tp.classList.toggle('acao', !!fn);
   // celular deitado: o painel grande fica do lado (a dica fica embaixo, à esquerda)
@@ -1887,7 +1922,7 @@ function logica(dt) {
   proxCarro -= dt;
   if (proxCarro <= 0 && CARROS.length < 5) { CARROS.push(new Carro()); proxCarro = 2.5 + Math.random() * 4; }
   for (let k = CARROS.length - 1; k >= 0; k--) if (!CARROS[k].upd(dt, gente)) { cena.remove(CARROS[k].g); CARROS.splice(k, 1); }
-  rodarEvento(dt / VELOC);
+  rodarEvento(dt / VELOC); VIAGEM.tick(dt, dt / VELOC);
   // conselho do mentor de tempos em tempos
   if (S.tut >= 9) { proxConselho -= dt / VELOC; if (proxConselho <= 0) { proxConselho = 300; if (Date.now() > avisoAte && Date.now() > falaAte) fala('Dica do Dr. Otávio: ' + CONSELHOS[conselhoI++ % CONSELHOS.length], 9000); } }
   // portas de vidro da entrada abrem quando alguém chega perto
@@ -1913,10 +1948,11 @@ function quadro(agora) {
   const longe = CAM.d > 40;
   if (longe !== SOMBRA_LONGE) { SOMBRA_LONGE = longe; render.shadowMap.autoUpdate = !longe; render.shadowMap.needsUpdate = true; }
   if (longe) { const k = sol.target.position.x + ',' + sol.target.position.y + ',' + sol.shadow.camera.right; tSombra -= fd; if (tSombra <= 0 || k !== solAnt) { solAnt = k; tSombra = 2; render.shadowMap.needsUpdate = true; } }
-  if (CENARIO.filial !== S.filial) { CENARIO.trocar(S.filial); render.shadowMap.needsUpdate = true; } // 2.5: o mapa segue a cidade do jogo salvo
+  // 2.5: o mapa segue a cidade do jogo salvo; 2.6: e o país (com fórum, bandeira e preços das placas)
+  const mp = VIAGEM.mapa(); if (CENARIO.filial !== mp) { CENARIO.trocar(mp); VIAGEM.vestir(); if (window.ESTAC) ESTAC.precos(); render.shadowMap.needsUpdate = true; }
   FX.upd(fd, S.n, fd * VELOC);
   render.render(cena, cam);
-  etqZoom(); etiquetas(); hud();
+  etqZoom(); etiquetas(); hud(); VIAGEM.pilula();
   if (agora - ultPainel > 250) { ultPainel = agora; painel(); }
   if (agora - ultMeta > 1000) { ultMeta = agora; checarMetas(true); if (window.HIST) HIST.tick(); if (S.volta) mostrarVolta(); explicarFilial(); }
   requestAnimationFrame(quadro);
@@ -1984,8 +2020,9 @@ Object.assign(window.JOGO, {
   ir: (onde, i) => onde === 'juizado' ? irJuizado() : onde === 'rec' ? irRec() : onde === 'forum' ? irForum() : onde === 'exp' ? irPara(3, 2.5)
     : onde === 'est' ? (window.ESTAC && ESTAC.irEst()) : onde === 'rua' ? irPara(17, 2.5) : onde === 'predio' ? enquadrar(true) : onde === 'perto' ? enquadrar() : onde === 'cob' ? irPara(9, yCob() + 1.5) : onde === 'andar' ? (i ? irPara(9, yA(i) + 1.5) : irJuizado()) : null
 });
+VIAGEM.ligar({ S: () => S, selecionar, aviso, faixa, janela, pop, viajar, carros: () => CARROS }); // 2.6
 // para testes no navegador: abrir com ?dev
-if (/[?&]dev/.test(location.search)) window.DEV = { CAM, irPara, S: () => S, FX, selecionar, ADV, faixa, pop, render, enquadrar, syncAgentes, salvar, EST, COR, fala, quadro, ritmoSetor, ritmoProt, ritmoForum, podeObra };
+if (/[?&]dev/.test(location.search)) window.DEV = { CAM, irPara, S: () => S, FX, selecionar, ADV, faixa, pop, render, enquadrar, syncAgentes, salvar, EST, COR, fala, quadro, ritmoSetor, ritmoProt, ritmoForum, podeObra, viajar, offline, consulta, CLI, CARROS };
 // o estacionamento (js/estacionamento.js) usa estas
 if (window.ESTAC) ESTAC.ligar({
   S: () => S, selecionar, aviso, faixa, salvar, irPara, pop, nRecep: () => nRecep(S.rec.lvl),

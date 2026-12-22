@@ -105,6 +105,7 @@ const ESTAC = (() => {
 
   // ---------- peças que mudam ----------
   const MEL = {}; // grupos das melhorias
+  const PLACAS_L = []; // 2.6: redesenham o preço quando muda o país ou a cidade
   const LOTE_G = []; // cones, corrente e placa de cada lote fechado
   function montarPecas() {
     // lotes fechados: cones na boca das vagas, corrente e placa com o preço
@@ -121,13 +122,14 @@ const ESTAC = (() => {
       // vagas fechadas ficam mais escuras
       B.cx(4.5, 0.02, 12.9, 0x3a3d42, lx + lado * 4.6, -0.005, -4.9);
       const m = B.malha(MAT_V, false, g);
-      const t = tela(512, 256, (c, w, h) => {
+      const desenha = (c, w, h) => {
         c.fillStyle = '#7d1d35'; c.fillRect(0, 0, w, h); c.strokeStyle = '#e9b53a'; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10);
         c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
         c.font = '700 64px Rubik, sans-serif'; c.fillText('LOTE ' + (L + 1), w / 2, 62);
-        c.font = '700 58px Rubik, sans-serif'; c.fillStyle = '#ffd86a'; c.fillText(R(LOTES[L][0]).replace('\u00a0', ' '), w / 2, 138);
+        c.font = '700 58px Rubik, sans-serif'; c.fillStyle = '#ffd86a'; c.fillText(R(custoFixo(LOTES[L][0])).replace('\u00a0', ' '), w / 2, 138);
         c.font = '500 36px Rubik, sans-serif'; c.fillStyle = '#fff'; c.fillText('recepção nível ' + LOTES[L][1], w / 2, 208);
-      });
+      }, t = tela(512, 256, desenha);
+      PLACAS_L.push(() => { desenha(t.image.getContext('2d'), 512, 256); t.needsUpdate = true; });
       t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.2), new THREE.MeshBasicMaterial({ map: t }));
       pl.position.set(lx + lado * 4.6, 1.5, 2.1); g.add(pl);
@@ -227,9 +229,9 @@ const ESTAC = (() => {
   const MAT_BRAVO = new THREE.SpriteMaterial({ map: TX_BRAVO, depthTest: false, transparent: true });
   const CARROS = [], FILA = [];
   function novoCarro() {
-    const cor = CORES[Math.floor(Math.random() * CORES.length)];
+    const cor = CORES[Math.floor(Math.random() * CORES.length)], doPais = window.VIAGEM && VIAGEM.carro(); // 2.6: carros do país
     const g = new THREE.Group();
-    const m = new THREE.Mesh((typeof VISUAL !== 'undefined' && VISUAL.geoCarro(cor)) || geoProprio(cor), MAT_V); m.castShadow = true; g.add(m);
+    const m = new THREE.Mesh(doPais || (typeof VISUAL !== 'undefined' && VISUAL.geoCarro(cor)) || geoProprio(cor), MAT_V); m.castShadow = true; g.add(m);
     G.add(g);
     return { g, x: 72, z: AV_Z, r: Math.PI, pts: [], vel: VEL_AV, vmax: VEL_AV, st: 'chegando', vaga: null, espera: 0, man: null, t: 0 };
   }
@@ -450,13 +452,13 @@ const ESTAC = (() => {
   function painel() {
     const s = S(), e = s.est, L = e.lotes, livres = abertas() - ocupadas();
     const bon = mult(s);
-    const prox = L < 6 ? LOTES[L] : null;
+    const prox = L < 6 ? [custoFixo(LOTES[L][0]), LOTES[L][1]] : null;
     let h = `<div class="ph"><div><h2>Estacionamento</h2><span class="lv">${abertas()} de 30 vagas</span><p class="sb">Os clientes chegam de carro. Sem vaga, esperam na fila da entrada e, se demorar, vão embora bravos. Cliente atendido rápido fica satisfeito, e a satisfação e os lotes abertos fazem <b>todas as petições valerem mais</b>.</p></div><button class="x" id="pX">Fechar</button></div>
       <div class="st"><div><small>Vagas livres</small><b>${livres} de ${abertas()}</b><em>${FILA.length ? FILA.length + ' na fila' : 'fila vazia'}</em></div><div><small>Satisfação</small><b>${pct(e.sat)}</b><em>petições +${pct(50 * e.sat / 100)}</em></div><div><small>Bônus nas petições</small><b>×${NF2.format(bon)}</b><em>lotes +${L * 10}% · satisfação +${pct(50 * e.sat / 100)}</em></div><div><small>Última hora</small><b>${naHora(HORA.at)} atendidos</b><em>${naHora(HORA.pe)} desistiram</em></div></div>
       <p class="nt">Paciência na fila: <b>${Math.round(pac())} s</b>${it('som') || it('outdoor') ? '' : ' (o som ambiente e o outdoor aumentam)'}. Atendido sem esperar conta 100; quem esperou conta de 90 a 30; quem desistiu conta 0.${prox ? ` Próximo lote: <b>${R(prox[0])}</b>${s.rec.lvl < prox[1] ? `, libera com a recepção no nível ${prox[1]} (agora ${s.rec.lvl})` : ''}.` : ' Todos os lotes estão abertos.'}</p>
       <h3 class="sub">Lotes · ${L} de 6</h3><div class="loja">`;
     for (let k = 1; k < 6; k++) {
-      const [c, nv] = LOTES[k], rua = (k >> 1) + 1, lado = k % 2 ? 'esquerdo' : 'direito';
+      const c = custoFixo(LOTES[k][0]), nv = LOTES[k][1], rua = (k >> 1) + 1, lado = k % 2 ? 'esquerdo' : 'direito';
       let b;
       if (k < L) b = '<button class="hire" disabled>Aberto ✓</button>';
       else if (k > L) b = `<button class="hire" disabled>Depois do lote ${k}</button>`;
@@ -464,7 +466,7 @@ const ESTAC = (() => {
       else b = `<button class="up" id="eL" ${s.cash < c ? 'disabled' : ''}><small>Abrir o lote</small><b>${R(c)}</b></button>`;
       h += `<div class="item"><h3>Lote ${k + 1}</h3><p>Rua ${rua}, lado ${lado}: +5 vagas e +10% nas petições.</p>${b}</div>`;
     }
-    h += `</div><h3 class="sub">Melhorias · ${ITENS.filter(x => it(x.k)).length} de ${ITENS.length}</h3><div class="loja">${ITENS.map(x => `<div class="item"><h3>${x.n}</h3><p>${x.d}</p>${it(x.k) ? '<button class="hire" disabled>Já instalado ✓</button>' : `<button class="up" id="eI_${x.k}" ${s.cash < x.c ? 'disabled' : ''}><small>Comprar</small><b>${R(x.c)}</b></button>`}</div>`).join('')}</div>`;
+    h += `</div><h3 class="sub">Melhorias · ${ITENS.filter(x => it(x.k)).length} de ${ITENS.length}</h3><div class="loja">${ITENS.map(x => `<div class="item"><h3>${x.n}</h3><p>${x.d}</p>${it(x.k) ? '<button class="hire" disabled>Já instalado ✓</button>' : `<button class="up" id="eI_${x.k}" ${s.cash < custoFixo(x.c) ? 'disabled' : ''}><small>Comprar</small><b>${R(custoFixo(x.c))}</b></button>`}</div>`).join('')}</div>`;
     return h;
   }
   function acao(id) {
@@ -473,7 +475,7 @@ const ESTAC = (() => {
     if (id === 'cEst') { irEst(); J.selecionar({ k: 'est' }); return true; }
     if (id === 'eL') {
       const L = e.lotes; if (L >= 6) return true;
-      const [c, nv] = LOTES[L];
+      const c = custoFixo(LOTES[L][0]), nv = LOTES[L][1];
       if (s.rec.lvl >= nv && s.cash >= c) {
         s.cash -= c; e.lotes++; s.cont.lotes = Math.max(s.cont.lotes || 1, e.lotes); chave = ''; syncVisual(); servirFila();
         SOM.fanfarra(); J.faixa('Lote ' + (L + 1) + ' aberto!', '+5 vagas no estacionamento');
@@ -484,7 +486,7 @@ const ESTAC = (() => {
     }
     if (id.startsWith('eI_')) {
       const x = ITENS.find(y => 'eI_' + y.k === id);
-      if (x && !it(x.k) && s.cash >= x.c) { s.cash -= x.c; e.itens[x.k] = 1; chave = ''; syncVisual(); SOM.fanfarra(); J.aviso(x.n + ' instalado! ' + x.d, 4500); J.salvar(); }
+      if (x && !it(x.k) && s.cash >= custoFixo(x.c)) { s.cash -= custoFixo(x.c); e.itens[x.k] = 1; chave = ''; syncVisual(); SOM.fanfarra(); J.aviso(x.n + ' instalado! ' + x.d, 4500); J.salvar(); }
       return true;
     }
     return false;
@@ -493,6 +495,7 @@ const ESTAC = (() => {
   function ligar(j) { J = j; }
   // há uma melhoria do estacionamento que dá para comprar agora? (bolinha no chip)
   return {
+    precos: () => PLACAS_L.forEach(f => f()),
     ligar, chegar, tick, quadro, painel, acao, mult, irEst, novoEst, ITENS, LOTES,
     fatorSuper: () => (J && it('outdoor') ? 1.3 : 1),
     get chip() { return chipEl; },

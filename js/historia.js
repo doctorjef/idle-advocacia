@@ -574,6 +574,7 @@ const HIST = (() => {
     tocar(CAPS[0].ini, () => { H.ini = 1; falaMissao(); });
   }
   function falaMissao() {
+    if (window.VIAGEM && VIAGEM.fora()) return;
     const H = h(), c = capAtual(); if (!c) return;
     const j = c.m.findIndex((m, k) => !H.ok[k]);
     if (j < 0) return;
@@ -604,6 +605,7 @@ const HIST = (() => {
     const s = S(), H = h();
     if (pend) { const p = pend; pend = null; return tocar(p, () => falaMissao()); }
     if (fila.length) { const c = fila.shift(); return tocar(c.p, () => { falaMissao(); c.fim && c.fim(); }); }
+    if (window.VIAGEM && VIAGEM.fora()) return; // 2.6: fora do Brasil, a história espera
     const c = capAtual(); if (!c) return;
     let nova = false;
     c.m.forEach((m, j) => {
@@ -644,6 +646,7 @@ const HIST = (() => {
     ALVO_FN[a] && ALVO_FN[a]();
   }
   function missaoAtual() {
+    if (window.VIAGEM && VIAGEM.fora()) return null;
     const H = h(), c = capAtual(); if (!c || !H.ini || cena) return null;
     const j = c.m.findIndex((m, k) => !H.ok[k]);
     return j < 0 ? null : { c, j, m: c.m[j] };
@@ -651,6 +654,7 @@ const HIST = (() => {
   const progTxt = (m, s) => { if (m.um) return ''; const [a, b] = m.p(s); return ' (' + (m.din ? R(Math.min(a, b)) + ' de ' + R(b) : Math.min(a, b) + ' de ' + b) + ')'; };
   // urgente = capítulos 1 a 4 (no lugar do tutorial, com prioridade); depois, só quando não há dica mais importante
   function passo(urgente) {
+    if (window.VIAGEM && VIAGEM.fora()) return urgente || cena ? null : VIAGEM.passo();
     const x = missaoAtual(); if (!x) return null;
     const H = h(); if (urgente !== undefined && urgente !== (H.cap <= 4)) return null;
     return ['Capítulo ' + H.cap + ' · ' + tx(x.m.t) + progTxt(x.m, S()), () => irAlvo(x.m), true, 'h' + H.cap + '.' + x.j];
@@ -658,12 +662,13 @@ const HIST = (() => {
   function alvo() { const x = missaoAtual(); return x && h().cap <= 8 ? alvoDe(x.m) : null; }
 
   // ---------- painel "História" ----------
-  const fmtD = x => x < 1e6 ? Math.floor(x).toLocaleString('pt-BR') : R(x).replace(/^R\$\s*/, '');
+  const fmtD = x => x < 1e6 ? Math.floor(x).toLocaleString('pt-BR') : fmt(x);
   const barra = f => `<div class="prog"><i style="width:${(100 * Math.min(1, f)).toFixed(1)}%"></i></div>`;
   function painel() {
     const H = h(), s = S(), c = capAtual();
     let x = `<div class="ph"><div><h2>${ICO.livro} História</h2><p class="sb">Parte 1: ${PARTES[0].n} · ${Math.min(H.cap - 1, CAPS.length)} de ${CAPS.length} capítulos</p></div><button class="x" id="pX">Fechar</button></div>`;
-    if (c) {
+    if (window.VIAGEM && VIAGEM.fora()) x += `<div class="hist-atual"><small>Você está ${PAIS().de}</small><b>A história espera no Brasil</b><span>Os capítulos continuam quando você voltar. Por enquanto, siga as missões daqui.</span></div>${VIAGEM.listaMissoes()}`;
+    else if (c) {
       x += `<div class="hist-atual"><small>Capítulo ${H.cap}</small><b>${esc(tx(c.t))}</b><span>Cumpra as missões para terminar o capítulo e ganhar <b>5 ${ICO.diam}</b>.</span></div><div class="mlista">`;
       x += c.m.map((m, j) => {
         if (m.est && !temEst()) return '';

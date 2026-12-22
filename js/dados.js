@@ -24,7 +24,7 @@ const TERNOS = [0x8b97a5, 0x2f5d9a, 0x30363f, 0x7d1d35, 0x161616, 0x4a2f6b, 0x0f
 const MODO_TESTE = true, DIAM_TESTE = 9999999;
 // filiais (recomeço com bônus): ver RITMO, logo abaixo
 const CIDADES = ['Seu primeiro escritório', 'Filial Curitiba', 'Filial Florianópolis', 'Filial Porto Alegre', 'Filial São Paulo', 'Filial Rio de Janeiro', 'Filial Belo Horizonte', 'Filial Brasília', 'Filial Salvador', 'Filial Recife', 'Filial Manaus', 'Filial Fortaleza', 'Filial Belém', 'Filial Goiânia', 'Filial São Luís', 'Filial Cuiabá'];
-const cidade = f => CIDADES[f] || 'Filial nº ' + f;
+const cidade = f => PAIS().cidades[f] || 'Filial nº ' + f; // 2.6: do país em que o jogador está (js/paises.js)
 // 2.3: ritmo das filiais, tudo num lugar só (decisão do Dr. Jeferson em 22/12/2026: "bem mais devagar").
 // Antes: +10% por estrela sem freio, preços iguais aos da sede e 7 andares em qualquer cidade.
 //   rep/pot: cada estrela rende cada vez menos (0,1 × estrelas elevado a 0,42: 50 estrelas dão +52%); dobra: cada cidade rende o dobro
@@ -34,12 +34,12 @@ const cidade = f => CIDADES[f] || 'Filial nº ' + f;
 const RITMO = { rep: 0.1, pot: 0.42, dobra: 2, preco: 6, obra: 2, areas: [5, 6, 7, 8] };
 let filialAgora = () => 0; // o js/jogo.js liga na cidade do jogo aberto
 const bonusRep = rep => 1 + RITMO.rep * Math.pow(rep, RITMO.pot);
-const precoCid = () => Math.pow(RITMO.preco, filialAgora());
-const areasMax = f => RITMO.areas[Math.min(f, RITMO.areas.length - 1)];
-const obraSeg = (i, f) => OBRA_SEG[i] * (1 + RITMO.obra * Math.min(f, 3));
+const precoCid = () => custoCid(filialAgora()); // 2.6: no Brasil, 6× por cidade; nos outros países, js/paises.js
+const areasMax = f => daCidade(PAIS().areas || RITMO.areas, f);
+const obraSeg = (i, f) => OBRA_SEG[i] * (PAIS().obra ? daCidade(PAIS().obra, f) : 1 + RITMO.obra * Math.min(f, 3));
 const precoAndar = i => SETORES[i].u * precoCid();
 // para abrir a próxima cidade: na sede, até o 3º andar (como na história); nas filiais, até o último andar liberado
-const areasFilial = f => f === 0 ? 4 : areasMax(f);
+const areasFilial = f => f === 0 && paisAgora() === 'br' ? 4 : areasMax(f);
 // Super Gerentes: pagos com diamantes, ficam para sempre (passam para as filiais), nível 1 a 10
 const STAR_MAX = 10;
 const STARS = [
@@ -104,7 +104,7 @@ function fmt(x) {
   while (x >= 1000 && i < SUF.length - 1) { x /= 1000; i++; }
   return NF2.format(x) + SUF[i];
 }
-const R = x => 'R$\u00a0' + fmt(x);
+const R = x => PAIS().moeda + '\u00a0' + fmt(x);
 const seg = s => NF2.format(s) + 's';
 const seg1 = s => NF1.format(s) + 's';
 const relogio = s => { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
@@ -186,7 +186,7 @@ const RECEP_ITENS = [
 // com o prêmio em diamantes (pequena 50, média 100, grande 150 a 200). Quem pulou versões recebe
 // as notas e os prêmios das que faltaram, juntos. Para lançar uma versão: subir VERSAO_JOGO e
 // DATA_VERSAO e acrescentar a nota no FIM da lista (texto simples, sem emoji).
-const VERSAO_JOGO = '2.5', DATA_VERSAO = '22/12/2026';
+const VERSAO_JOGO = '2.6', DATA_VERSAO = '22/12/2026';
 const NOTAS = [
   { v: '0.6', data: '21/12/2026', premio: 150, titulo: 'Eventos, missões e conquistas', itens: [
     'Eventos de 5 minutos começam sozinhos: Semana da Conciliação, Mutirão do INSS, Plantão Judiciário e Dia do Cliente.',
@@ -354,3 +354,13 @@ NOTAS.push({ v: '2.5', data: '22/12/2026', premio: PREMIO_25, titulo: 'Um mapa p
   'Brasília tem o Palácio do Planalto, Manaus tem o teatro e a floresta, e Porto Alegre tem o pôr do sol no lago.',
   'Cinco filiais novas depois de Manaus: Fortaleza, Belém, Goiânia, São Luís e Cuiabá.',
   'Ao abrir uma filial, o mapa muda na hora. Quem já está em outra cidade vê o mapa dela ao abrir o jogo.'] });
+// nota da versão 2.6 (outros países, js/paises.js e js/pais-pt.js): prêmio decidido pelo Dr. Jeferson
+const PREMIO_26 = 10;
+NOTAS.push({ v: '2.6', data: '22/12/2026', premio: PREMIO_26, titulo: 'Passaporte: Portugal', itens: [
+  'O escritório agora viaja! Em Filiais, a aba Passaporte mostra o mapa-múndi e os países.',
+  'Portugal é o primeiro: Lisboa, com a ponte vermelha e o castelo, e Porto, com o rio e a ponte de ferro.',
+  'Lá tudo é em euro e vale 1 milhão de vezes mais que no seu primeiro escritório. Os preços também.',
+  'O elétrico, um bonde amarelo, para no ponto a cada 3 minutos: por 45 segundos, tudo vale 2×.',
+  'Conheça a Dra. Leonor Vasques, cumpra 6 missões em Portugal e ganhe 5 conquistas novas.',
+  'Portugal abre com a 3ª filial no Brasil. O escritório do Brasil fica guardado, parado no tempo, e você volta quando quiser.',
+  'Estados Unidos, Inglaterra, França, Japão e Emirados chegam nas próximas versões.'] });
