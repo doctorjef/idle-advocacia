@@ -62,7 +62,7 @@ const FX = (() => {
   ];
   const ceuLuz = cena.children.find(o => o.isHemisphereLight);
   cena.background = new THREE.Color();
-  const tmp = new THREE.Color(), BRANCO_C = new THREE.Color(0xffffff);
+  const tmp = new THREE.Color(), FUNDO = new THREE.Color(), BRANCO_C = new THREE.Color(0xffffff);
   const mistura = (a, b, f, k) => tmp.copy(a[k]).lerp(b[k], f);
   const JANELA_DIA = new THREE.Color(0xffffff), JANELA_NOITE = new THREE.Color(0x34467a), VIDRO_LUZ = lin(0xffcf7a);
   let nAtual = -1;
@@ -73,9 +73,9 @@ const FX = (() => {
     const s = f * f * (3 - 2 * f); // passagem suave
     if (ceuLuz) { ceuLuz.color.copy(mistura(a, b, s, 'ceu')); ceuLuz.groundColor.copy(mistura(a, b, s, 'chao')); ceuLuz.intensity = a.hemi + (b.hemi - a.hemi) * s; }
     sol.color.copy(mistura(a, b, s, 'sol')); sol.intensity = a.solI + (b.solI - a.solI) * s;
-    const fundo = mistura(a, b, s, 'fundo').convertSRGBToLinear(); cena.background.copy(fundo); cena.fog.color.copy(fundo);
-    CEU.material.color.copy(mistura(a, b, s, 'fundo')).lerp(BRANCO_C, 0.35 * (1 - (a.n + (b.n - a.n) * s)));
-    const n = a.n + (b.n - a.n) * s;
+    const n = a.n + (b.n - a.n) * s; // cada cidade tem o seu tom de céu (js/cenario.js)
+    const fundo = CENARIO.tingir(mistura(a, b, s, 'fundo'), n); FUNDO.copy(fundo); fundo.convertSRGBToLinear().lerp(FUNDO, 0.6 * n); cena.background.copy(fundo); cena.fog.color.copy(fundo); // de noite, a neblina acompanha o céu
+    CEU.material.color.copy(CENARIO.corCeu(mistura(a, b, s, 'fundo'), n)).lerp(BRANCO_C, 0.2 * (1 - n));
     // o sol (e depois a lua) cruza o céu de um lado para o outro
     const dia = hora < 0.685, p = dia ? hora / 0.685 : (hora - 0.685) / 0.315, ang = Math.PI * p;
     SOL_DIR.set(-58 * Math.cos(ang), 16 + (dia ? 40 : 30) * Math.sin(ang), 40);
@@ -273,7 +273,7 @@ const FX = (() => {
   return {
     farol, moedas, confete, brilho, poeira, evento, porta, abajures,
     upd(dt, andares, dia = dt) { // dia: o céu e o relógio do expediente seguem a velocidade do jogo
-      ceu(dia); nuvens(dt);
+      ceu(dia); nuvens(dt); CENARIO.upd(dt, nAtual);
       luzAndar(andares); POCA_AND.forEach((l, i) => { l[0].visible = l[1].visible = i < andares; });
       particulas(dt); pulsoDestaque(dt); auraEvento(dt);
     },

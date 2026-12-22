@@ -169,10 +169,12 @@ function Bloco() {
     g = g.index ? g.toNonIndexed() : g;
     M.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), Sx.set(sx, sy, sz)).premultiply(pilha[pilha.length - 1]);
     N3.getNormalMatrix(M);
-    c.set(hex).convertSRGBToLinear();
+    const fn = typeof hex === 'function'; // 2.4: a cor pode mudar conforme o lugar (morros)
+    if (!fn) c.set(hex).convertSRGBToLinear();
     const a = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv;
     for (let k = 0; k < a.count; k++) {
       v.fromBufferAttribute(a, k).applyMatrix4(M); pos.push(v.x, v.y, v.z);
+      if (fn) c.set(hex(v.x, v.y, v.z)).convertSRGBToLinear();
       v.fromBufferAttribute(n, k).applyMatrix3(N3).normalize(); nor.push(v.x, v.y, v.z);
       cor.push(c.r, c.g, c.b);
       uv.push(u ? u.getX(k) * (uvs ? uvs[0] : 1) : 0, u ? u.getY(k) * (uvs ? uvs[1] : 1) : 0);
@@ -180,6 +182,7 @@ function Bloco() {
     g.dispose();
   };
   return {
+    peca: add,
     cx(w, h, d, hex, x, y, z, rx, ry, rz, uvs) { add(new THREE.BoxGeometry(w, h, d), hex, x, y, z, rx, ry, rz, 1, 1, 1, uvs); },
     cil(rt, rb, h, hex, x, y, z, lados = 12, rx = 0, rz = 0) { add(new THREE.CylinderGeometry(rt, rb, h, lados), hex, x, y, z, rx, 0, rz); },
     esf(r, hex, x, y, z, sx = 1, sy = 1, sz = 1, det = 1) { add(new THREE.IcosahedronGeometry(r, det), hex, x, y, z, 0, 0, 0, sx, sy, sz); },
@@ -325,12 +328,12 @@ function chao(w, d, x, z, m, y = -0.05) {
   const p = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, d), m);
   p.position.set(x, y, z); p.receiveShadow = true; cena.add(p); return p;
 }
-chao(600, 600, 10, -60, matTex(TX.grama(), 150, 150), -0.14);
+// 2.4: o terreno, o fundo da rua do lado, as árvores e os prédios de fundo mudam com a cidade (js/cenario.js)
 const TX_CALC = TX.calcada();
 chao(200, 3.4, 10, 8.9, matTex(TX_CALC, 100, 1.7), -0.03);           // calçada da frente
 chao(200, 5.8, 10, 13.5, matTex(TX.asfalto(), 50, 1.45), -0.06);       // avenida
 chao(200, 2.6, 10, 17.7, matTex(TX_CALC, 100, 1.3), -0.03);           // calçada do outro lado
-chao(3.8, 140, 20.7, -62.8, matTex(TX.asfalto(), 1, 35), -0.06);      // rua do lado (vai para o fundo)
+chao(3.8, 27.2, 20.7, -6.4, matTex(TX.asfalto(), 1, 6.8), -0.06);      // rua do lado (o resto dela, para o fundo, é do cenário)
 chao(22, 9, 8, 2.7, matTex(TX.concreto(), 7, 3), -0.09);               // base do prédio
 chao(12, 9, 28.4, 2.8, matTex(TX.concreto(), 4, 3), -0.09);            // base do fórum
 {
@@ -339,8 +342,8 @@ chao(12, 9, 28.4, 2.8, matTex(TX.concreto(), 4, 3), -0.09);            // base d
   B.cx(200, 0.16, 0.18, 0xbab4a8, 10, 0.02, 10.6); B.cx(200, 0.16, 0.18, 0xbab4a8, 10, 0.02, 16.4);
   for (let x = -90; x < 110; x += 4) if (x < 17 || x > 24) B.cx(2, 0.02, 0.14, 0xf0f0f0, x, 0.0, 13.5);
   for (let k = 0; k < 5; k++) B.cx(3.6, 0.02, 0.42, 0xf4f4f4, 20.7, 0.0, 7.7 + k * 0.66);
-  B.cx(0.18, 0.16, 140, 0xbab4a8, 18.8, 0.02, -62.8); B.cx(0.18, 0.16, 140, 0xbab4a8, 22.6, 0.02, -62.8);
-  for (let z = -120; z < 4; z += 4) B.cx(0.14, 0.02, 2, 0xf0f0f0, 20.7, 0.0, z);
+  B.cx(0.18, 0.16, 27.2, 0xbab4a8, 18.8, 0.02, -6.4); B.cx(0.18, 0.16, 27.2, 0xbab4a8, 22.6, 0.02, -6.4);
+  for (let z = -16; z < 4; z += 4) B.cx(0.14, 0.02, 2, 0xf0f0f0, 20.7, 0.0, z);
   B.malha(MAT_V, false);
 }
 
@@ -658,10 +661,6 @@ const POSTES = [-12, -3, 23.6, 35, 48];
     B.cx(0.05, 0.05, 0.78, FERRO, x, 4.42, 9.96); B.cx(0.04, 0.35, 0.04, FERRO, x, 4.25, 10.25, 0.6, 0, 0);
     B.cil(0.15, 0.1, 0.32, 0xfff1cf, x, 4.15, 9.6, 6); B.cone(0.24, 0.2, FERRO, x, 4.41, 9.6, 6); B.esf(0.04, OURO, x, 4.55, 9.6);
   });
-  // árvores e canteiros (longe da frente do prédio, para não tapar)
-  // 1.3: o estacionamento ocupa x −54,6..−5,2 e z −15,6..7 (js/estacionamento.js): árvores fora do terreno e das entradas
-  [[-15, 10.0, 0], [-18, 10.0, 1], [38, 10.0, 0], [44, 10.0, 1], [52, 10.0, 0], [-30, 18, 0], [-12, 19, 1], [42, 19.2, 1], [56, 18.8, 0], [-58, -4, 1], [-60, 2, 0], [40, -2, 0], [46, 3, 1], [-26, 8.6, 1], [60, 9.8, 1], [-40, 18.6, 1], [70, 18.8, 0]]
-    .forEach(([x, z, t], k) => { arvore(B, x, z, 0.9 + (k % 3) * 0.12, t); if (z > 9 && z < 11) B.cil(0.62, 0.66, 0.16, 0xcfc8ba, x, 0.06, z, 14); });
   // floreiras de pedra com cerca-viva arredondada
   for (let x = -54; x < 70; x += 2.2) if ((x < -4.5 || x > 34) && !(x > -10.6 && x < -4.5) && !(x > -55.6 && x < -49.6)) { B.cx(1.9, 0.36, 0.72, 0xcfc8ba, x, 0.18, 7.45); B.esf(0.5, (x * 7 | 0) % 2 ? 0x4a6b3a : 0x527546, x, 0.52, 7.45, 1.75, 0.62, 0.68, 1); }
   // bancos de madeira com pés de ferro
@@ -672,33 +671,6 @@ const POSTES = [-12, -3, 23.6, 35, 48];
   });
   B.malha(MAT_V, true);
 }
-// prédios da cidade ao fundo (uma peça só, com janelas que acendem à noite):
-// térreo mais escuro, cornija clara no alto e, nos mais altos, um coroamento recuado
-{
-  const B = Bloco();
-  const cores = [0xcfc6b4, 0xb9b3a7, 0x9da5ad, 0xd8d0c0, 0x8c96a1, 0xbfae95, 0x7d8894, 0xc9c2b5];
-  let q = 3;
-  const ar = new THREE.Color(0xc4d4e0);
-  const pr = (x, z, w, d, h) => {
-    h = Math.round(h * 0.72);
-    const cor = new THREE.Color(cores[q++ % cores.length]).lerp(ar, Math.min(0.55, -z / 220)), c = cor.getHex();
-    const esc = cor.clone().offsetHSL(0, 0, -0.12).getHex(), cla = cor.clone().offsetHSL(0, 0, 0.08).getHex();
-    B.cx(w + 0.3, 3.2, d + 0.3, esc, x, 1.6, z, 0, 0, 0, [0, 0]);
-    B.cx(w, h - 3.2, d, c, x, 3.2 + (h - 3.2) / 2, z, 0, 0, 0, [w / 4, (h - 3.2) / 3.4]);
-    B.cx(w + 0.5, 0.45, d + 0.5, cla, x, h + 0.2, z, 0, 0, 0, [0, 0]);
-    if (h > 30) {
-      const w2 = w * 0.66, d2 = d * 0.66, h2 = Math.round(h * 0.16);
-      B.cx(w2, h2, d2, c, x, h + 0.4 + h2 / 2, z, 0, 0, 0, [w2 / 4, h2 / 3.4]);
-      B.cx(w2 + 0.4, 0.35, d2 + 0.4, cla, x, h + 0.55 + h2, z, 0, 0, 0, [0, 0]);
-      B.cil(0.05, 0.05, 3, 0x8a8f96, x, h + 2.2 + h2, z, 6);
-    } else B.cx(w * 0.3, 1.2, d * 0.3, 0x8a8f96, x + w * 0.2, h + 1.0, z - d * 0.1, 0, 0, 0, [0, 0]);
-  };
-  [[-40, -48, 14, 12, 34], [-16, -58, 16, 12, 48], [6, -70, 14, 12, 30], [30, -52, 12, 12, 40], [52, -62, 14, 12, 56], [-62, -66, 14, 12, 60], [22, -96, 16, 14, 76], [76, -54, 14, 12, 32],
-   [-84, -46, 14, 12, 26], [0, -120, 18, 14, 88], [-34, -104, 16, 14, 66], [48, -112, 18, 14, 84], [96, -86, 16, 14, 46], [-96, -96, 14, 14, 44], [-66, -14, 10, 10, 14], [64, -18, 10, 10, 16], [-30, -26, 10, 10, 18], [46, -28, 10, 10, 12]]
-    .forEach(([x, z, w, d, h]) => pr(x, z, w, d, h));
-  B.malha(MT.predios, false);
-}
-
 // ---------- fórum (ao lado do térreo, do outro lado da rua) ----------
 // 1.1: fórum clássico: escadaria, seis colunas com base e capitel, frontão com a balança da Justiça e cúpula.
 // As medidas de onde se anda (escada em z 7,4..5,9, piso a 0,45 m, porta em z 2,26) continuam as mesmas.

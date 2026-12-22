@@ -23,7 +23,7 @@ const TERNOS = [0x8b97a5, 0x2f5d9a, 0x30363f, 0x7d1d35, 0x161616, 0x4a2f6b, 0x0f
 // os 9.999.999 diamantes de teste dos jogos salvos antes disso.
 const MODO_TESTE = true, DIAM_TESTE = 9999999;
 // filiais (recomeço com bônus): ver RITMO, logo abaixo
-const CIDADES = ['Seu primeiro escritório', 'Filial Curitiba', 'Filial Florianópolis', 'Filial Porto Alegre', 'Filial São Paulo', 'Filial Rio de Janeiro', 'Filial Belo Horizonte', 'Filial Brasília', 'Filial Salvador', 'Filial Recife', 'Filial Manaus'];
+const CIDADES = ['Seu primeiro escritório', 'Filial Curitiba', 'Filial Florianópolis', 'Filial Porto Alegre', 'Filial São Paulo', 'Filial Rio de Janeiro', 'Filial Belo Horizonte', 'Filial Brasília', 'Filial Salvador', 'Filial Recife', 'Filial Manaus', 'Filial Fortaleza', 'Filial Belém', 'Filial Goiânia', 'Filial São Luís', 'Filial Cuiabá'];
 const cidade = f => CIDADES[f] || 'Filial nº ' + f;
 // 2.3: ritmo das filiais, tudo num lugar só (decisão do Dr. Jeferson em 22/12/2026: "bem mais devagar").
 // Antes: +10% por estrela sem freio, preços iguais aos da sede e 7 andares em qualquer cidade.
@@ -186,7 +186,7 @@ const RECEP_ITENS = [
 // com o prêmio em diamantes (pequena 50, média 100, grande 150 a 200). Quem pulou versões recebe
 // as notas e os prêmios das que faltaram, juntos. Para lançar uma versão: subir VERSAO_JOGO e
 // DATA_VERSAO e acrescentar a nota no FIM da lista (texto simples, sem emoji).
-const VERSAO_JOGO = '2.4', DATA_VERSAO = '22/12/2026';
+const VERSAO_JOGO = '2.5', DATA_VERSAO = '22/12/2026';
 const NOTAS = [
   { v: '0.6', data: '21/12/2026', premio: 150, titulo: 'Eventos, missões e conquistas', itens: [
     'Eventos de 5 minutos começam sozinhos: Semana da Conciliação, Mutirão do INSS, Plantão Judiciário e Dia do Cliente.',
@@ -345,3 +345,12 @@ NOTAS.push({ v: '2.4', data: '22/12/2026', premio: PREMIO_24, titulo: 'Obra pron
   'Saiu versão nova enquanto você joga? O jogo avisa na tela, sem você precisar procurar.',
   'Escolheu "Depois"? O aviso só volta quando sair outra versão.',
   'Corrigido: a tela congelava quando um andar de cima tinha coordenador e um de baixo não.'] });
+// nota da versão 2.5 (um mapa para cada cidade, js/cenario.js): prêmio decidido pelo Dr. Jeferson
+const PREMIO_25 = 10;
+NOTAS.push({ v: '2.5', data: '22/12/2026', premio: PREMIO_25, titulo: 'Um mapa para cada cidade', itens: [
+  'Cada cidade agora tem o seu próprio cenário em volta do escritório, de dia e à noite.',
+  'A sede fica no interior: igreja, praça, casas baixas, ipês e plantações.',
+  'Praia em Florianópolis, Rio de Janeiro, Salvador, Recife e Fortaleza. Prédios altos em Curitiba, São Paulo e Goiânia.',
+  'Brasília tem o Palácio do Planalto, Manaus tem o teatro e a floresta, e Porto Alegre tem o pôr do sol no lago.',
+  'Cinco filiais novas depois de Manaus: Fortaleza, Belém, Goiânia, São Luís e Cuiabá.',
+  'Ao abrir uma filial, o mapa muda na hora. Quem já está em outra cidade vê o mapa dela ao abrir o jogo.'] });

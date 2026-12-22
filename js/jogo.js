@@ -1913,6 +1913,7 @@ function quadro(agora) {
   const longe = CAM.d > 40;
   if (longe !== SOMBRA_LONGE) { SOMBRA_LONGE = longe; render.shadowMap.autoUpdate = !longe; render.shadowMap.needsUpdate = true; }
   if (longe) { const k = sol.target.position.x + ',' + sol.target.position.y + ',' + sol.shadow.camera.right; tSombra -= fd; if (tSombra <= 0 || k !== solAnt) { solAnt = k; tSombra = 2; render.shadowMap.needsUpdate = true; } }
+  if (CENARIO.filial !== S.filial) { CENARIO.trocar(S.filial); render.shadowMap.needsUpdate = true; } // 2.5: o mapa segue a cidade do jogo salvo
   FX.upd(fd, S.n, fd * VELOC);
   render.render(cena, cam);
   etqZoom(); etiquetas(); hud();
