@@ -150,12 +150,13 @@ const VIAGEM = (() => {
   function metas(avisar) {
     const k = paisAgora(), p = PAIS(); if (!p.missoes) return;
     const P = pass(), f = P.mis[k] || (P.mis[k] = {});
+    const pg = S().pago || {}, jaM = (pg.mis || {})[k] || {}, jaC = (pg.ok || {})[k]; // 3.2: o que já foi pago antes do recomeço não se repete
     p.missoes.forEach((m, j) => {
       if (f[j]) return; const [a, b] = m.p(S()); if (a < b) return;
-      f[j] = 1; S().diam += PR_MIS; SOM.diamante();
-      if (avisar) J.aviso(p.missaoDe + ' cumprida: ' + m.t + '. +' + PR_MIS + ' 💎', 5000);
+      f[j] = 1; if (!jaM[j]) { S().diam += PR_MIS; SOM.diamante(); }
+      if (avisar) J.aviso(p.missaoDe + ' cumprida: ' + m.t + (jaM[j] ? '.' : '. +' + PR_MIS + ' 💎'), 5000);
     });
-    if (!P.ok[k] && p.missoes.every((m, j) => f[j])) { P.ok[k] = Date.now(); S().diam += PR_CARIMBO; SOM.fanfarra(); J.faixa('Passaporte carimbado: ' + p.nome + '!', '+' + PR_CARIMBO + ' diamantes'); }
+    if (!P.ok[k] && p.missoes.every((m, j) => f[j])) { P.ok[k] = Date.now(); if (!jaC) S().diam += PR_CARIMBO; SOM.fanfarra(); J.faixa('Passaporte carimbado: ' + p.nome + '!', jaC ? 'Os diamantes dele você já tinha recebido' : '+' + PR_CARIMBO + ' diamantes'); }
   }
   // a próxima missão no balão de dicas (no lugar da história, que espera no Brasil)
   function passo() {
@@ -205,7 +206,7 @@ const VIAGEM = (() => {
   const vezes = p => '×' + fmt(p.ganho);
   function listaMissoes() {
     const p = PAIS(), k = paisAgora(), f = (S().pass || { mis: {} }).mis[k] || {}; if (!p.missoes) return '';
-    return `<h3 class="sub">Missões ${p.em} · ${p.missoes.filter((m, j) => f[j]).length} de ${p.missoes.length}</h3><p class="nt">Cada uma dá ${PR_MIS} 💎. Com todas, o passaporte ganha o carimbo e mais ${PR_CARIMBO} 💎.</p><div class="mlista">` + p.missoes.map((m, j) => {
+    return `<h3 class="sub">Missões ${p.em} · ${p.missoes.filter((m, j) => f[j]).length} de ${p.missoes.length}</h3><p class="nt">Cada uma dá ${PR_MIS} 💎. Com todas, o passaporte ganha o carimbo e mais ${PR_CARIMBO} 💎.${((S().pago || {}).mis || {})[k] ? ' O que você já tinha recebido antes do recomeço não se repete.' : ''}</p><div class="mlista">` + p.missoes.map((m, j) => {
       const [a, b] = m.p(S()); return `<div class="mis${f[j] ? ' feita' : ''}"><div class="mt"><b>${m.t}</b><span>${f[j] ? 'Feita' : Math.min(a, b) + ' de ' + b}</span></div>${f[j] ? '<button class="hire" disabled>Feita ✓</button>' : '<span></span>'}<div class="prog"><i style="width:${f[j] ? 100 : (100 * Math.min(1, a / b)).toFixed(0)}%"></i></div></div>`; }).join('') + '</div>';
   }
   function cartao(k) {

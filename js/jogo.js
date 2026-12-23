@@ -5,7 +5,11 @@
 // quando a área do último andar tem a 4ª mesa, começa a obra do próximo andar.
 {
 const $ = id => document.getElementById(id);
-const SAVE = 'idleAdvocacia.v3', SAVE_07 = 'idleAdvocacia.v2', COPIA_07 = 'idleAdvocacia.copia-0.7';
+// 3.2: o jogo passou a ser salvo em v4. O v3 é o jogo das versões até a 3.1: ele fica como estava, e uma aba antiga
+// ainda aberta continua gravando lá, sem estragar o jogo novo. "chave" só volta a ser o v3 se o recomeço não pôde ser gravado.
+const SAVE = 'idleAdvocacia.v4', SAVE_31 = 'idleAdvocacia.v3', COPIA_31 = 'idleAdvocacia.copia-3.1';
+const SAVE_07 = 'idleAdvocacia.v2', COPIA_07 = 'idleAdvocacia.copia-0.7';
+let chave = SAVE;
 let S;
 filialAgora = () => (S && S.filial) || 0;
 paisAgora = () => (S && PAISES[S.pais] && !PAISES[S.pais].breve && S.pais) || 'br'; // 2.6 (js/paises.js)
@@ -1325,14 +1329,15 @@ const MIS = {
 };
 const TIERS = [['pet', 'niv', 'sent', 'coord', 'poder'], ['pet', 'niv', 'sent', 'scli', 'fat', 'ev', 'poder', 'plant', 'caso'], ['pet', 'sent', 'fat', 'sala', 'scli', 'niv', 'caso']];
 function novasMissoes() {
-  const usados = [];
+  const usados = [], F = S.misF && S.misF.dia === hoje() ? S.misF : { lista: [] }; delete S.misF; // 3.2: as de hoje já pagas antes do recomeço
   const lista = TIERS.map((ops, t) => {
+    if (F.lista[t]) { usados.push(F.lista[t].k); return F.lista[t]; }
     const k = sorte(ops.filter(k => !usados.includes(k) && (!MIS[k].ok || MIS[k].ok())));
     usados.push(k);
     const m = MIS[k];
     return { k, t, alvo: redondo(m.a[t] * (m.x ? m.x() : 1)), base: valMis(k), ok: 0, av: 0 };
   });
-  S.mis = { dia: hoje(), lista, bonus: 0 };
+  S.mis = { dia: hoje(), lista, bonus: F.bonus || 0 };
 }
 const progMis = m => Math.max(0, Math.min(m.alvo, valMis(m.k) - m.base));
 const misPronta = m => !m.ok && progMis(m) >= m.alvo;
@@ -1741,7 +1746,7 @@ function abrirFilial() {
   const g = repGanho(); if (!podeFilial()) return;
   recorde();
   const fica = { recorde: S.recorde, diam: S.diam, vip: S.vip, superG: S.superG, stars: S.stars, rep: S.rep + g, filial: S.filial + 1, lifeTot: S.lifeTot, julgados: S.julgados, buy: S.buy, tut: 9, cont: S.cont, conq: S.conq, mis: S.mis, ev: S.ev, nome: S.nome, adv: S.adv, trat: S.trat, hist: S.hist, hist2: S.hist2, notas: S.notas, expd: S.expd, vel: S.vel };
-  ['pais', 'mundos', 'pass'].forEach(k => { if (S[k]) fica[k] = S[k]; }); // 2.6: os outros países continuam guardados
+  ['pais', 'mundos', 'pass', 'pago', 'jogava'].forEach(k => { if (S[k]) fica[k] = S[k]; }); // 2.6: os outros países continuam guardados
   limparTudo(); S = Object.assign(novo(), fica); S.cash = caixaIni() * multG(); S.fil1 = 1; explica = 0;
   zerarContas();
   salvar(); syncAgentes(); selecionar(null); aplicarNomes(); enquadrar();
@@ -1850,16 +1855,67 @@ function retrato() {
   // petição que o advogado leva a pé ao fórum: vira processo em julgamento
   ADV[0].forEach(a => { if (a.st === 'forum' && a.p.carga.visible) c.jul.push({ v: valorEf(0, S.set[0].lvl), rest: JUL_SEG, total: JUL_SEG }); });
   delete c.migrado;
+  if (chave === SAVE) c.r32 = 1; // 3.2: este jogo já é de depois do recomeço
   return c;
 }
-function salvar() { try { localStorage.setItem(SAVE, JSON.stringify(retrato())); } catch (e) { } }
+function salvar() { try { localStorage.setItem(chave, JSON.stringify(retrato())); } catch (e) { } }
 // 1.9: "já jogava" = recebeu ao menos uma sentença (ou abriu filial). Decisão do Dr. Jeferson.
-const jaJogou = s => !!s && ((s.julgados || 0) > 0 || (s.filial || 0) > 0);
+// 3.2: "jogava" marca quem já jogava antes do recomeço (as sentenças dele voltaram a zero).
+const jaJogou = s => !!s && (!!s.jogava || (s.julgados || 0) > 0 || (s.filial || 0) > 0);
 // o jogo da 0.7 guardado no aparelho (a cópia fica para sempre depois da mudança para a 0.8)
 function salvo07() { try { return JSON.parse(localStorage.getItem(COPIA_07) || localStorage.getItem(SAVE_07) || 'null'); } catch (e) { return null; } }
+// ---------- 3.2: o recomeço único ----------
+const lerJogo = k => { try { const s = JSON.parse(localStorage.getItem(k) || 'null'); return s && s.v === 3 ? s : null; } catch (e) { return null; } };
+// os presentes das versões até a 3.2 que o jogador ainda não tinha recebido
+const presentesAtrasados = notas => NOTAS.reduce((t, n) => t + (cmpVersao(n.v, notas) > 0 && cmpVersao(n.v, RECOMECO.v) <= 0 ? n.premio : 0), 0);
+// o jogo salvo: o v4, se existir; senão, o v3 (até a 3.1), que recomeça uma vez. Sem v4 gravado, nada foi zerado.
+function lerSalvo() {
+  const s = lerJogo(SAVE); if (s) return s;
+  const velho = lerJogo(SAVE_31); if (!velho) return null;
+  if (!jaJogou(velho) && !jaJogou(salvo07())) return velho; // acabou de instalar (nem uma sentença): segue como está, sem aviso
+  try { return recomecar(localStorage.getItem(SAVE_31), velho); }
+  catch (e) { chave = SAVE_31; return velho; } // não deu para guardar a cópia ou o jogo novo: nada muda, e tenta de novo na próxima abertura
+}
+// guarda o jogo antigo inteiro, confere a cópia e só então grava o jogo novo, já com os diamantes (tudo de uma vez)
+function recomecar(bruto, velho) {
+  let k = COPIA_31, n = 1, c; while ((c = localStorage.getItem(k)) !== null && c !== bruto) k = COPIA_31 + '-' + (++n); // nunca grava por cima de uma cópia
+  try {
+    if (c === null) localStorage.setItem(k, bruto);
+    if (localStorage.getItem(k) !== bruto) throw new Error('cópia');
+    const t = JSON.stringify(doComeco(velho));
+    localStorage.setItem(SAVE, t);
+    if (localStorage.getItem(SAVE) !== t) throw new Error('jogo novo');
+    return JSON.parse(t);
+  } catch (e) { if (c === null) try { localStorage.removeItem(k); } catch (e2) { } throw e; }
+}
+// o que fica: diamantes, Super Gerentes, Passe VIP, conquistas, nomes, preferências e a memória dos prêmios que só valem na primeira vez
+function doComeco(s) {
+  const b = novo(), v = x => Math.max(0, Math.floor(+x || 0)), copia = x => JSON.parse(JSON.stringify(x));
+  // missões do dia prontas e ainda não recebidas: pagas agora; as já pagas hoje não voltam hoje
+  let extra = presentesAtrasados(typeof s.notas === 'string' ? s.notas : '0.8');
+  const m = s.mis;
+  if (m && Array.isArray(m.lista)) {
+    const val = x => x.k === 'sent' ? s.julgados || 0 : x.k === 'fat' ? s.lifeTot || 0 : (s.cont && s.cont[x.k]) || 0;
+    const pronta = m.lista.map(x => !x.ok && val(x) - x.base >= x.alvo), feita = m.lista.map((x, i) => !!x.ok || pronta[i]), todas = feita.length > 0 && feita.every(Boolean);
+    m.lista.forEach((x, i) => { if (pronta[i]) extra += PREMIO_MIS[x.t]; });
+    if (todas && !m.bonus) extra += BONUS_MIS;
+    if (m.dia === hoje()) b.misF = { dia: m.dia, bonus: todas ? 1 : 0, lista: m.lista.map((x, i) => feita[i] ? Object.assign({}, x, { ok: 1, av: 1, base: -x.alvo }) : null) };
+  }
+  b.stars = copia(s.stars || {}); b.vip = s.vip || 0; b.superG = !!s.superG; b.conq = copia(s.conq || {});
+  ['nome', 'adv', 'trat', 'buy'].forEach(k => { if (s[k]) b[k] = s[k]; });
+  const r = s.recorde || {}, nv = (s.set || []).map(u => (u && u.lvl) || 1), rs = Array.isArray(r.set) ? r.set : [];
+  b.recorde = { set: b.set.map((u, i) => Math.max(1, rs[i] || 0, s.recorde ? 0 : nv[i] || 0)), rec: r.rec || (s.rec && s.rec.lvl) || 1, n: r.n || s.n || 1 };
+  if (s.hist && s.hist.tutOk) b.hist.tutOk = 1;
+  const ps = s.pass || {};
+  b.pago = Object.assign({ mis: copia(ps.mis || {}), ok: copia(ps.ok || {}) }, window.HIST ? HIST.pagos(s.hist2) : {});
+  if (window.HIST) b.hist2 = HIST.novo();
+  b.jogava = 1; b.notas = RECOMECO.v; b.r32 = 1;
+  b.aviso32 = { diam: v(s.diam), extra };
+  b.diam = v(s.diam) + extra + RECOMECO.diam;
+  return b;
+}
 function carregar(d) {
-  let s = d && d.v === 3 ? d : null;
-  if (!s) { try { s = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { s = null; } }
+  const s = d && d.v === 3 ? d : lerSalvo();
   const base = novo();
   if (s && s.v === 3) {
     s.set = base.set.map((b, i) => Object.assign(b, (s.set || [])[i] || {}));
@@ -1893,8 +1949,9 @@ function carregar(d) {
         base.stars = Object.assign({}, v.stars || {});
         base.vip = v.vip || 0; base.superG = !!v.superG;
         base.conq = Object.assign({}, v.conq || {});
-        base.migrado = { diam: base.diam, stars: STARS.filter(x => base.stars[x.k]).length };
-        base.notas = jaJogou(v) ? '0.7' : VERSAO_JOGO;
+        // 3.2: quem vem direto da 0.7 também ganha os 700 e os presentes que faltavam; o aviso é o do recomeço
+        if (jaJogou(v)) { const extra = presentesAtrasados('0.7'); base.aviso32 = { diam: base.diam, extra }; base.diam += extra + RECOMECO.diam; base.jogava = 1; base.notas = RECOMECO.v; }
+        else base.migrado = { diam: base.diam, stars: STARS.filter(x => base.stars[x.k]).length };
       }
     }
   } catch (e) { }
@@ -2057,36 +2114,53 @@ function quadro(agora) {
 }
 
 // notas de atualização: as versões que o jogador ainda não viu, juntas, com a soma dos prêmios
-function notasNovas() { return NOTAS.filter(n => cmpVersao(n.v, S.notas || '0') > 0 && cmpVersao(n.v, VERSAO_JOGO) <= 0); }
+// 3.2: a nota do recomeço não paga por aqui; e, se o recomeço ficou para depois, as notas param na 3.1
+const versaoNotas = () => chave === SAVE ? VERSAO_JOGO : '3.1';
+function notasNovas() { return NOTAS.filter(n => !n.recomeco && cmpVersao(n.v, S.notas || '0') > 0 && cmpVersao(n.v, versaoNotas()) <= 0); }
 function mostrarNotas(depois) {
   const lista = notasNovas();
-  if (!lista.length) { if (S.notas !== VERSAO_JOGO) { S.notas = VERSAO_JOGO; salvar(); } return depois(); }
+  if (!lista.length) { if (S.notas !== versaoNotas()) { S.notas = versaoNotas(); salvar(); } return depois(); }
   const total = lista.reduce((a, n) => a + n.premio, 0);
   const html = lista.map(n => `<h3 class="sub">Versão ${n.v}: ${esc(n.titulo)}</h3><ul class="notas">${n.itens.map(i => '<li>' + esc(i) + '</li>').join('')}</ul>`).join('');
   janela(lista.length > 1 ? 'O que entrou nas versões ' + lista.slice(0, -1).map(n => n.v).join(', ') + ' e ' + lista[lista.length - 1].v : 'Novidades da versão ' + lista[0].v,
     `${html}<p class="nt">Presente pela atualização${lista.length > 1 ? ' (as versões que faltavam, somadas)' : ''}:</p><div class="big">${ICO.diam} ${fmtD(total)}</div>`,
     [['Receber ' + fmtD(total) + ' diamantes', 'ok', () => {
-      S.diam += total; S.notas = VERSAO_JOGO; salvar();
+      S.diam += total; S.notas = versaoNotas(); salvar();
       SOM.diamante(); faixa('Presente da versão ' + VERSAO_JOGO, '+' + fmtD(total) + ' diamantes'); cacheP = '';
       setTimeout(depois, 350);
     }]], true);
+}
+// 3.2: o aviso do recomeço. Os diamantes já entraram junto com o recomeço: fechar pelo X, pelo botão ou recarregar dá no mesmo.
+function avisoRecomeco(depois) {
+  const a = S.aviso32; if (!a) return depois(false);
+  const ns = STARS.filter(x => st(x.k)).length + (S.superG ? 1 : 0), tem = a.diam > 0 ? [`${fmtD(a.diam)} diamante${a.diam === 1 ? '' : 's'}`] : [];
+  if (ns) tem.push(ns === 1 ? '1 Super Gerente' : ns + ' Super\u00a0Gerentes');
+  if (S.vip > Date.now()) tem.push('o Passe VIP');
+  tem.push('as conquistas já ganhas');
+  janela('O jogo recomeçou!', `<button type="button" class="fx rcx" aria-label="Fechar"></button><p>Todos os escritórios voltaram ao começo, para todo mundo ter uma experiência melhor.</p><p>Continuam com você: <b>${tem.join(', ').replace(/, ([^,]*)$/, ' e $1')}</b>.</p><p class="nt">Presente para você:</p><div class="big">${ICO.diam} ${fmtD(RECOMECO.diam)}</div>${a.extra ? `<p class="nt">E mais ${fmtD(a.extra)} de prêmios que você ainda não tinha recebido.</p>` : ''}<p class="nt">Já está tudo na sua conta.</p>`,
+    [['Começar', 'ok', () => {
+      delete S.aviso32; salvar();
+      SOM.diamante(); faixa('Presente do recomeço', '+' + fmtD(RECOMECO.diam + a.extra) + ' diamantes'); cacheP = '';
+      setTimeout(() => depois(true), 350);
+    }]], true);
+  $('dB').querySelector('.rcx').onclick = () => $('dBtns').querySelector('.ok').click();
 }
 let offlineSeg = 0, jogando = false, vivo = Date.now();
 // o que acontece ao tocar em Jogar no menu: notas novas, ganho com o jogo fechado, história do mentor
 function aoJogar() {
   jogando = true;
-  mostrarNotas(() => {
+  avisoRecomeco(recomecou => mostrarNotas(() => {
     if (window.HIST) HIST.ligar();
     if (S.migrado) {
       const m = S.migrado;
       mentorJanela('Novidade: o escritório virou um prédio!', `<p>Nesta versão o escritório começa pequeno, só com a recepção e a sua sala, e ganha um andar a cada etapa. Por isso o jogo recomeça do zero.</p><p>Você <b>manteve</b>: ${fmtD(m.diam)} diamantes${m.stars ? ', ' + m.stars + ' Super Gerente' + (m.stars > 1 ? 's' : '') : ''}${S.vip > Date.now() ? ', o Passe VIP' : ''} e as conquistas já ganhas. Uma cópia do jogo antigo ficou guardada no aparelho.</p>`, [['Conhecer o mentor', 'ok', abertura]], true);
       delete S.migrado; salvar();
-    } else if (!S.nome) abertura();
+    } else if (!S.nome || recomecou) { delete S.fora; abertura(); }
     else { const f = S.fora || 0; delete S.fora; offline(f); mostrarVolta(); }
-  });
+  }));
 }
 function iniciar(d) {
-  S = carregar(d);
+  S = carregar(d && d.r32 ? d : null); // 3.2: retrato de versão anterior não passa por cima do recomeço
   document.querySelectorAll('.buy button').forEach(x => x.setAttribute('aria-pressed', x.dataset.b === S.buy));
   tamanho();
   new ResizeObserver(tamanho).observe(cv);

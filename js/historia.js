@@ -94,6 +94,10 @@ const HIST = (() => {
   // ---------- presentes das escolhas ----------
   const PRES = { din: 'Presente: dinheiro na hora', diam: 'Presente: +3 diamantes', imp: 'Presente: tudo rende 2× por 3 min' };
   const presente = b => b.startsWith('voc:') ? 'Para sempre: ' + VOC[b.slice(4)].b.replace(/^./, c => c.toLowerCase()) : PRES[b];
+  // 3.2: prêmios já recebidos antes do recomeço (S.pago) não se repetem; a escolha que dava diamantes passa a dar dinheiro
+  const pago = () => S().pago || {};
+  const capPago = (d2, n) => !!((d2 ? pago().c2 : pago().c1) || {})[n];
+  const presDe = (p, o) => o.b === 'diam' && (pago().esc || {})[p.esc] ? 'din' : o.b;
   function dar(b) {
     const H = h(), s = S();
     if (b.startsWith('voc:')) { H.voc = b.slice(4); SOM.fanfarra(); return 'Vocação: ' + VOC[H.voc].t + ' · ' + VOC[H.voc].b; }
@@ -390,10 +394,10 @@ const HIST = (() => {
   const t2 = () => CAPS2.length > 0 && (fora() || h().cap > CAPS.length);
   function p2() {
     const H = h(); if (H.p2) return H.p2;
-    const e = H.p2 = { cap: 1, ini: 0, ok: [], fj: 0, feitos: {} }, s = S(); let n = 0;
+    const e = H.p2 = { cap: 1, ini: 0, ok: [], fj: 0, feitos: {} }, s = S(); let n = 0, g = 0;
     // quem já andou pelos países antes da 3.0: os capítulos cumpridos ficam feitos (com os diamantes), e as cenas, em "Rever"
-    while (e.cap < CAPS2.length && CAPS2[e.cap - 1].m.every(m => feita(m, s))) { e.feitos[e.cap] = Date.now(); e.cap++; n++; }
-    if (n) { s.diam += 5 * n; fila.push({ p: [P.o('{voce}, a história continua, agora pelos países! Você já tinha cumprido ' + n + ' capítulo' + (n > 1 ? 's' : '') + ' da parte 2: ganhou ' + 5 * n + ' diamantes.'), P.o('Em História, no topo, toque em Rever para conhecer as cenas e fazer as escolhas, que também dão presente.')] }); }
+    while (e.cap < CAPS2.length && CAPS2[e.cap - 1].m.every(m => feita(m, s))) { if (!capPago(true, e.cap)) g += 5; e.feitos[e.cap] = Date.now(); e.cap++; n++; }
+    if (n) { s.diam += g; fila.push({ p: [P.o('{voce}, a história continua, agora pelos países! Você já tinha cumprido ' + n + ' capítulo' + (n > 1 ? 's' : '') + ' da parte 2' + (g ? ': ganhou ' + g + ' diamantes.' : '.')), P.o('Em História, no topo, toque em Rever para conhecer as cenas e fazer as escolhas, que também dão presente.')] }); }
     return e;
   }
   const E = () => t2() ? p2() : h(), LISTA = () => t2() ? CAPS2 : CAPS;
@@ -491,7 +495,7 @@ const HIST = (() => {
       caixa.classList.add('escolha');
       p.op.forEach((o, j) => {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'hist-op';
-        b.innerHTML = `<b>${esc(tx(o.t))}</b><small>${esc(presente(o.b))}</small>`;
+        b.innerHTML = `<b>${esc(tx(o.t))}</b><small>${esc(presente(presDe(p, o)))}</small>`;
         b.onclick = ev => { ev.stopPropagation(); if (Date.now() < travaAte) return; escolher(p, j); };
         ops.appendChild(b);
       });
@@ -504,7 +508,7 @@ const HIST = (() => {
   const CELULAR_H = () => matchMedia('(pointer: coarse)').matches;
   function escolher(p, j) {
     const H = h(), o = p.op[j];
-    if (H.esc[p.esc] === undefined || p.esc === 'voc') { H.esc[p.esc] = j; cena.pres = dar(o.b); cena.presT = o.b; }
+    if (H.esc[p.esc] === undefined || p.esc === 'voc') { H.esc[p.esc] = j; const b = presDe(p, o); cena.pres = dar(b); cena.presT = b; }
     SOM.clique && SOM.clique();
     el('.hist-caixa').classList.remove('escolha');
     cena.passos.splice(cena.i + 1, 0, ...o.r.map(x => ({ q: x[0], t: x[1] })));
@@ -602,11 +606,11 @@ const HIST = (() => {
     if (H.fj !== id) { H.fj = id; if (c.m[j].fala) G().fala('Dr. Otávio: ' + tx(c.m[j].fala), 9000); }
   }
   function concluir() {
-    const H = E(), s = S(), n = H.cap, d2 = t2(), pr = premioCap(LISTA()[n - 1]);
+    const H = E(), s = S(), n = H.cap, d2 = t2(), pr = capPago(d2, n) ? 0 : premioCap(LISTA()[n - 1]);
     H.feitos[n] = Date.now(); s.diam += pr;
     H.cap++; H.ini = 0; H.ok = []; H.fj = 0;
-    SOM.fanfarra(); setTimeout(() => SOM.diamante(), 500);
-    G().faixa('Capítulo ' + n + (d2 ? ' da parte 2' : '') + ' concluído!', '+' + pr + ' diamantes');
+    SOM.fanfarra(); if (pr) setTimeout(() => SOM.diamante(), 500);
+    G().faixa('Capítulo ' + n + (d2 ? ' da parte 2' : '') + ' concluído!', pr ? '+' + pr + ' diamantes' : 'Os diamantes dele você já tinha recebido');
     if (d2 ? H.cap > CAPS2.length : H.cap > CAPS.length) setTimeout(() => G().faixa(d2 ? 'Parte 2 concluída!' : 'Parte 1 concluída!', d2 ? 'A Rede está completa' : 'A história continua pelo mundo'), 2800);
     espera = Date.now() + 3200;
     G().salvar(); G().cache();
@@ -697,7 +701,7 @@ const HIST = (() => {
     let x = `<div class="ph"><div><h2>${ICO.livro} História</h2><p class="sb">Parte ${d2 ? 2 : 1}: ${PARTES[d2 ? 1 : 0].n} · ${Math.min(e2.cap - 1, LS.length)} de ${LS.length} capítulos</p></div><button class="x" id="pX">Fechar</button></div>`;
     if (c && espPais(c)) x += `<div class="hist-atual"><small>Capítulo ${e2.cap}</small><b>${esc(tx(c.t))}</b><span>Este capítulo se passa ${PAISES[c.pais].em || 'em outro país: ' + PAISES[c.pais].nome}, que chega em breve.</span></div>`;
     else if (c) {
-      x += `<div class="hist-atual"><small>Capítulo ${e2.cap}${c.pais && c.pais !== paisAgora() ? ' · ' + PAISES[c.pais].nome : ''}</small><b>${esc(tx(c.t))}</b><span>Cumpra as missões para terminar o capítulo e ganhar <b>${premioCap(c)} ${ICO.diam}</b>.</span></div><div class="mlista">`;
+      x += `<div class="hist-atual"><small>Capítulo ${e2.cap}${c.pais && c.pais !== paisAgora() ? ' · ' + PAISES[c.pais].nome : ''}</small><b>${esc(tx(c.t))}</b><span>${capPago(d2, e2.cap) ? 'Cumpra as missões para terminar o capítulo. Os diamantes dele você já recebeu antes do recomeço.' : `Cumpra as missões para terminar o capítulo e ganhar <b>${premioCap(c)} ${ICO.diam}</b>.`}</span></div><div class="mlista">`;
       x += c.m.map((m, j) => {
         if (m.est && !temEst()) return '';
         const [a, b] = m.p(s), ok = e2.ok[j];
@@ -760,7 +764,14 @@ const HIST = (() => {
   // ícone do botão "História" (livro)
   ICO.livro = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v15H5.5C4.7 19 4 19.7 4 20.5z" fill="#f2e6c8"/><path d="M20 5.5c0-.8-.7-1.5-1.5-1.5H13v15h5.5c.8 0 1.5.7 1.5 1.5z" fill="#fffaf0"/><path d="M12 5v15M4 5.5V20.5M20 5.5V20.5" stroke="#7d1d35" stroke-width="1.6" stroke-linecap="round"/><path d="M6.5 8h2.5M6.5 11h2.5M15 8h2.5M15 11h2.5" stroke="#c9a227" stroke-width="1.3" stroke-linecap="round"/><path d="M15.5 4v6l1.5-1.2L18.5 10V4" fill="#c9302c"/></svg>';
 
-  return { ligar, abertura, tick, cena: cenaAvulsa, passo, alvo, painel, acao, mult, multCons, multJul, CAPS, CAPS2, cap2: () => { const c = t2() && capAtual(), e = c && E(); return c && e.ini && !espPais(c) ? { c, e } : null; }, PARTES, PERS, emCena: () => !!cena, estado: h, rosto };
+  // 3.2: o que a história já pagou (capítulos e escolhas com diamantes), para o recomeço não pagar de novo
+  function pagos(H) {
+    const um = f => Object.keys(f || {}).reduce((o, k) => { o[k] = 1; return o; }, {}), e = (H && H.esc) || {}, x = {};
+    [...CAPS, ...CAPS2].forEach(c => [...(c.ini || []), ...(c.fim || [])].forEach(p => { if (p && p.esc && e[p.esc] !== undefined && (p.op[e[p.esc]] || {}).b === 'diam') x[p.esc] = 1; }));
+    return { c1: um(H && H.feitos), c2: um(H && H.p2 && H.p2.feitos), esc: x };
+  }
+
+  return { novo: novoH, pagos, ligar, abertura, tick, cena: cenaAvulsa, passo, alvo, painel, acao, mult, multCons, multJul, CAPS, CAPS2, cap2: () => { const c = t2() && capAtual(), e = c && E(); return c && e.ini && !espPais(c) ? { c, e } : null; }, PARTES, PERS, emCena: () => !!cena, estado: h, rosto };
 })();
 
 window.HIST = HIST;

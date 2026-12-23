@@ -191,7 +191,7 @@ const RECEP_ITENS = [
 // com o prêmio em diamantes (pequena 50, média 100, grande 150 a 200). Quem pulou versões recebe
 // as notas e os prêmios das que faltaram, juntos. Para lançar uma versão: subir VERSAO_JOGO e
 // DATA_VERSAO e acrescentar a nota no FIM da lista (texto simples, sem emoji).
-const VERSAO_JOGO = '3.1', DATA_VERSAO = '22/12/2026';
+const VERSAO_JOGO = '3.2', DATA_VERSAO = '22/12/2026';
 const NOTAS = [
   { v: '0.6', data: '21/12/2026', premio: 150, titulo: 'Eventos, missões e conquistas', itens: [
     'Eventos de 5 minutos começam sozinhos: Semana da Conciliação, Mutirão do INSS, Plantão Judiciário e Dia do Cliente.',
@@ -417,4 +417,15 @@ const PREMIO_31 = 50;
 NOTAS.push({ v: '3.1', data: '22/12/2026', premio: PREMIO_31, titulo: 'Deitada ou em pé: você escolhe', itens: [
   'Agora dá para jogar com a tela deitada ou em pé. O jogo pergunta uma vez, e você troca quando quiser no menu, em Opções.',
   'No aplicativo Android, para jogar em pé, instale o aplicativo 3.1 uma vez, por cima do atual, sem desinstalar.'
+] });
+
+// versão 3.2: recomeço único de todos os jogos, com 700 diamantes (decisão do Dr. Jeferson só para esta versão; o costume é 10).
+// "recomeco: 1" = os 700 entram no próprio recomeço (recomecar, em js/jogo.js), nunca por esta nota.
+const RECOMECO = { v: '3.2', diam: 700 };
+NOTAS.push({ v: RECOMECO.v, data: '22/12/2026', premio: 0, recomeco: 1, titulo: 'Um novo começo para todos', itens: [
+  'O jogo recomeçou para todos, uma única vez, para todo mundo ter uma experiência melhor.',
+  'Continuam com você: os diamantes, os Super Gerentes com os níveis deles, o Passe VIP e as conquistas já ganhas.',
+  'Voltam ao começo: o dinheiro, os andares, as cidades, os países, as missões e a história.',
+  'Quem já jogava ganhou 700 diamantes de presente.',
+  'Os prêmios que só valem na primeira vez, como promoções, andares prontos e capítulos, não se repetem para quem já tinha recebido.'
 ] });
