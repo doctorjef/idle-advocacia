@@ -93,6 +93,8 @@ h1,h2{font-family:Rubik,Inter,sans-serif;margin:0;line-height:1.05}
 ol.passos{padding-left:22px;margin:10px 0;display:grid;gap:6px;font-size:15px}
 .pw.sg{background:var(--gold);color:#3a2a00}
 .item .cargo{color:var(--gold2);font-weight:700;font-size:13px}
+/* 3.3: diamantes de teste, na Loja */
+.dt{grid-column:1/-1}.dtb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.dtb button{white-space:nowrap}
 .xs{display:flex;gap:6px;flex:none}
 .pbuy{display:none;background:var(--wall2);justify-self:start}.pbuy button{color:var(--ink);min-height:34px}.pbuy button[aria-pressed=true]{background:var(--wine);color:#fff}
 /* barrinha compacta (toque numa sala) */
@@ -595,7 +597,7 @@ body.em-cena #ov .lb.abre{visibility:hidden}
  #hud h1 #cidade{grid-column:2;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .money{flex:none;max-width:48%}#cash{font-size:20px;white-space:nowrap}#rate{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .lojas{gap:5px}#hud .lojas button{flex:1 1 0;min-width:0;min-height:36px;padding:2px;font-size:0}#hud .lojas button .ic{width:18px;height:18px;margin:0}
- #hud .lojas #loja{flex:1.7 1 0;font-size:13px}#loja .lj{display:none}#hud .lojas #loja .ic{margin-right:4px}
+ #hud .lojas #loja{flex:1.7 1 0;min-width:max-content;padding:2px 5px;font-size:13px}#loja .lj{display:none}#hud .lojas #loja .ic{margin-right:4px}
  .foot{display:none}
  #hud #relo{position:relative}#hud #relo::after{content:"";position:absolute;inset:-9px -6px}
  .mb .up{flex:1 0 auto}.mb .power{flex:0 1 auto;min-width:0}.mb .power small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -666,39 +668,39 @@ body.em-cena #ov .lb.abre{visibility:hidden}
 <script>
 if (!window.THREE) document.getElementById('carregando').textContent = 'Não foi possível carregar o 3D. Verifique a internet e abra de novo.';
 </script>
-<script src="js/dados.js?v=56"></script>
-<script src="js/paises.js?v=56"></script>
-<script src="js/opcoes.js?v=56"></script>
-<script src="js/posicao.js?v=56"></script>
-<script src="js/mundo.js?v=56"></script>
-<script src="js/cenario.js?v=56"></script>
-<script src="js/pessoas.js?v=56"></script>
-<script src="js/GLTFLoader.js?v=56"></script>
-<script src="js/SkeletonUtils.js?v=56"></script>
-<script src="js/visual.js?v=56"></script>
-<script src="js/leve.js?v=56"></script>
-<script src="js/icones.js?v=56"></script>
-<script src="js/som.js?v=56"></script>
-<script src="js/efeitos.js?v=56"></script>
-<script src="js/estacionamento.js?v=56"></script>
-<script src="js/historia.js?v=56"></script>
-<script src="js/velocidade.js?v=56"></script>
-<script src="js/pais-pt.js?v=56"></script>
-<script src="js/pais-us.js?v=56"></script>
-<script src="js/pais-gb.js?v=56"></script>
-<script src="js/pais-fr.js?v=56"></script>
-<script src="js/pais-jp.js?v=56"></script>
-<script src="js/pais-ae.js?v=56"></script>
-<script src="js/casos.js?v=56"></script>
-<script src="js/historia2.js?v=56"></script>
-<script src="js/global.js?v=56"></script>
-<script src="js/jogo.js?v=56"></script>
-<script src="js/expediente.js?v=56"></script>
+<script src="js/dados.js?v=57"></script>
+<script src="js/paises.js?v=57"></script>
+<script src="js/opcoes.js?v=57"></script>
+<script src="js/posicao.js?v=57"></script>
+<script src="js/mundo.js?v=57"></script>
+<script src="js/cenario.js?v=57"></script>
+<script src="js/pessoas.js?v=57"></script>
+<script src="js/GLTFLoader.js?v=57"></script>
+<script src="js/SkeletonUtils.js?v=57"></script>
+<script src="js/visual.js?v=57"></script>
+<script src="js/leve.js?v=57"></script>
+<script src="js/icones.js?v=57"></script>
+<script src="js/som.js?v=57"></script>
+<script src="js/efeitos.js?v=57"></script>
+<script src="js/estacionamento.js?v=57"></script>
+<script src="js/historia.js?v=57"></script>
+<script src="js/velocidade.js?v=57"></script>
+<script src="js/pais-pt.js?v=57"></script>
+<script src="js/pais-us.js?v=57"></script>
+<script src="js/pais-gb.js?v=57"></script>
+<script src="js/pais-fr.js?v=57"></script>
+<script src="js/pais-jp.js?v=57"></script>
+<script src="js/pais-ae.js?v=57"></script>
+<script src="js/casos.js?v=57"></script>
+<script src="js/historia2.js?v=57"></script>
+<script src="js/global.js?v=57"></script>
+<script src="js/jogo.js?v=57"></script>
+<script src="js/expediente.js?v=57"></script>
 <script>
 document.querySelectorAll('[data-ic]').forEach(e => e.insertAdjacentHTML('afterbegin', ICO[e.dataset.ic]));
 { const h = document.getElementById('hud'), f = () => document.documentElement.style.setProperty('--hudh', h.offsetHeight + 'px'); new ResizeObserver(f).observe(h); f(); }
 </script>
-<script src="js/menu.js?v=56"></script>
-<script src="js/atualizacao.js?v=56"></script>
+<script src="js/menu.js?v=57"></script>
+<script src="js/atualizacao.js?v=57"></script>
 </body>
 </html>

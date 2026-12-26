@@ -22,6 +22,8 @@ const TERNOS = [0x8b97a5, 0x2f5d9a, 0x30363f, 0x7d1d35, 0x161616, 0x4a2f6b, 0x0f
 // Desde 21/12/2026 o jogo começa com 0 diamantes, mesmo em teste. DIAM_TESTE serve só para tirar, uma vez,
 // os 9.999.999 diamantes de teste dos jogos salvos antes disso.
 const MODO_TESTE = true, DIAM_TESTE = 9999999;
+// 3.3: botões "Adicionar diamantes (teste)" da Loja; só funcionam com o MODO_TESTE ligado (total em S.diamTeste)
+const DIAM_ADD = [100, 1000, 10000];
 // filiais (recomeço com bônus): ver RITMO, logo abaixo
 const CIDADES = ['Seu primeiro escritório', 'Filial Curitiba', 'Filial Florianópolis', 'Filial Porto Alegre', 'Filial São Paulo', 'Filial Rio de Janeiro', 'Filial Belo Horizonte', 'Filial Brasília', 'Filial Salvador', 'Filial Recife', 'Filial Manaus', 'Filial Fortaleza', 'Filial Belém', 'Filial Goiânia', 'Filial São Luís', 'Filial Cuiabá'];
 const cidade = f => PAIS().cidades[f] || 'Filial nº ' + f; // 2.6: do país em que o jogador está (js/paises.js)
@@ -191,7 +193,7 @@ const RECEP_ITENS = [
 // com o prêmio em diamantes (pequena 50, média 100, grande 150 a 200). Quem pulou versões recebe
 // as notas e os prêmios das que faltaram, juntos. Para lançar uma versão: subir VERSAO_JOGO e
 // DATA_VERSAO e acrescentar a nota no FIM da lista (texto simples, sem emoji).
-const VERSAO_JOGO = '3.2', DATA_VERSAO = '22/12/2026';
+const VERSAO_JOGO = '3.3', DATA_VERSAO = '26/12/2026';
 const NOTAS = [
   { v: '0.6', data: '21/12/2026', premio: 150, titulo: 'Eventos, missões e conquistas', itens: [
     'Eventos de 5 minutos começam sozinhos: Semana da Conciliação, Mutirão do INSS, Plantão Judiciário e Dia do Cliente.',
@@ -428,4 +430,10 @@ NOTAS.push({ v: RECOMECO.v, data: '22/12/2026', premio: 0, recomeco: 1, titulo: 
   'Voltam ao começo: o dinheiro, os andares, as cidades, os países, as missões e a história.',
   'Quem já jogava ganhou 700 diamantes de presente.',
   'Os prêmios que só valem na primeira vez, como promoções, andares prontos e capítulos, não se repetem para quem já tinha recebido.'
+] });
+
+// nota da versão 3.3 (Loja, em js/jogo.js): 10 diamantes, como de costume
+NOTAS.push({ v: '3.3', data: '26/12/2026', premio: 10, titulo: 'Diamantes de graça no teste', itens: [
+  'Na Loja, três botões novos somam 100, 1.000 ou 10.000 diamantes na hora, sem cobrar nada. Toque quantas vezes quiser.',
+  'Para abrir a Loja, toque no contador de diamantes. Os botões existem só enquanto o jogo está em teste.'
 ] });

@@ -1132,10 +1132,11 @@ function painel() {
     const vipAte = S.vip > Date.now() ? new Date(S.vip).toLocaleDateString('pt-BR') : '';
     h = `<div class="ph"><div><h2>Loja</h2><p class="sb">Você tem <b>💎 ${fmtD(S.diam)}</b>${MODO_TESTE ? ' (modo de teste)' : ''}. Diamantes contratam Super Gerentes, aceleram obras e julgamentos e trocam por honorários. <b>Versão de teste: nada é cobrado.</b> A compra com dinheiro real entra na versão Android, pela Google Play.</p></div><button class="x" id="pX">Fechar</button></div>
       <div class="loja">
+       ${MODO_TESTE ? `<div class="item dt"><h3>Adicionar diamantes (teste)</h3><p>Grátis, só enquanto o jogo está em teste. Toque quantas vezes quiser.</p><div class="dtb">${DIAM_ADD.map(q => `<button class="dia" id="dT_${q}" aria-label="Adicionar ${fmtD(q)} diamantes de teste">💎 +${fmtD(q)}</button>`).join('')}</div></div>` : ''}
        <div class="item"><h3>Passe VIP · 30 dias</h3><p>Julgamentos 2× mais rápidos e ganho com o jogo fechado em dobro.</p><p class="preco">Preço sugerido: R$ 19,90 por mês</p><button class="act" id="lV">${vipAte ? 'Ativo até ' + vipAte + ' · renovar (teste)' : 'Ativar (teste, sem cobrança)'}</button></div>
        <div class="item"><h3>Super Gerente do Fórum</h3><p>Acompanha seus processos no fórum: todo julgamento fica 1,5× mais rápido, para sempre.</p><p class="preco">50 diamantes ou preço sugerido de R$ 9,90</p>${S.superG ? '<button class="hire" disabled>Já contratado</button>' : `<button class="up" id="lS" ${S.diam < 50 ? 'disabled' : ''}>Contratar por 50 diamantes</button>`}</div>
        <div class="item"><h3>Maleta de honorários</h3><p>Recebe na hora o que o escritório fatura em 2 horas.</p><p class="preco">${R(maleta())}</p><button class="dia" id="lH" ${S.diam < 10 ? 'disabled' : ''}>Trocar por 💎 10</button></div>
-       <div class="item"><h3>Pacote de 100 diamantes</h3><p>Diamantes terminam obras e julgamentos na hora e contratam o Super Gerente.</p><p class="preco">Preço sugerido: R$ 4,90</p><button class="hire" disabled>Só na versão Android</button></div>
+       <div class="item"><h3>Pacote de 100 diamantes</h3><p>${MODO_TESTE ? 'A compra de verdade continua desligada. No teste, use os botões grátis no alto da Loja.' : 'Diamantes terminam obras e julgamentos na hora e contratam o Super Gerente.'}</p><p class="preco">Preço sugerido: R$ 4,90</p><button class="hire" disabled>Só na versão Android</button></div>
       </div>`;
   } else if (sel.k === 'stars') {
     h = `<div class="ph"><div><h2>Super Gerentes</h2><p class="sb">Gerentes de elite, pagos com diamantes. Ficam na cobertura do prédio, melhoram uma parte do escritório para sempre e continuam com você nas filiais. Vão até o nível ${STAR_MAX}. Você tem <b>💎 ${fmtD(S.diam)}</b>.</p><p class="sb">${COMO_DIAM}</p></div><button class="x" id="pX">Fechar</button></div>
@@ -1706,6 +1707,12 @@ function acao(e) {
     }
     return;
   }
+  // 3.3: diamantes de graça, só no modo de teste. S.diamTeste guarda o total, para separar no lançamento (não conta em missão, conquista nem recorde)
+  if (id.startsWith('dT_')) {
+    const q = MODO_TESTE && DIAM_ADD.find(x => 'dT_' + x === id); if (!q) return;
+    S.diam += q; S.diamTeste = (S.diamTeste || 0) + q; salvar();
+    SOM.diamante(); faixa('+' + fmtD(q) + ' 💎', 'Grátis no teste'); cacheP = ''; return; // faixa: o aviso() fica escondido com a Loja aberta
+  }
   if (id === 'lH') { if (S.diam >= 10) { S.diam -= 10; ganhar(maleta(), COFRE.x, COFRE.y + 0.8, COFRE.z, 'maleta da Loja'); FX.moedas(7.75, 3, 5, maleta()); cacheP = ''; } return; }
   if (id === 'fA') { const g = repGanho(); if (!podeFilial()) return; return janela('Abrir filial em ' + nomeCidade(S.filial + 1) + '?', `<p>Você ganha <b>${g} estrelas de reputação</b> para o escritório todo. O dinheiro, os andares, os níveis, os coordenadores e as automações recomeçam do zero, e os processos em andamento ficam na cidade antiga. Diamantes, Super Gerentes e Passe VIP continuam.</p><p>Com as estrelas, cada petição da filial vai valer <b>${fmt(vezesFilial(S.rep + g, S.filial + 1))}×</b>. Em troca, salas, coordenadores e obras custam ${NF1.format(custoCid(S.filial + 1) / custoCid(S.filial))}× mais que na cidade anterior, e o prédio vai até o ${ANDAR_NOME(areasMax(S.filial + 1) - 1)}.</p><p>Promoções, níveis de 10 em 10, novidades da recepção e andares prontos só dão diamantes de novo quando passarem do seu recorde.</p>`, [['Agora não', 'no'], ['Abrir a filial', 'ok', abrirFilial]]); }
   if (id.startsWith('ri_')) { const x = RECEP_ITENS.find(y => 'ri_' + y.k === id); if (x && !itRec(x.k) && S.cash >= custoFixo(x.c)) { S.cash -= custoFixo(x.c); S.rec.itens[x.k] = 1; syncRecepcao(true); SOM.fanfarra(); aviso(x.n + ' instalado! ' + x.d, 4000); cacheP = ''; } return; }
@@ -1746,7 +1753,7 @@ function abrirFilial() {
   const g = repGanho(); if (!podeFilial()) return;
   recorde();
   const fica = { recorde: S.recorde, diam: S.diam, vip: S.vip, superG: S.superG, stars: S.stars, rep: S.rep + g, filial: S.filial + 1, lifeTot: S.lifeTot, julgados: S.julgados, buy: S.buy, tut: 9, cont: S.cont, conq: S.conq, mis: S.mis, ev: S.ev, nome: S.nome, adv: S.adv, trat: S.trat, hist: S.hist, hist2: S.hist2, notas: S.notas, expd: S.expd, vel: S.vel };
-  ['pais', 'mundos', 'pass', 'pago', 'jogava'].forEach(k => { if (S[k]) fica[k] = S[k]; }); // 2.6: os outros países continuam guardados
+  ['pais', 'mundos', 'pass', 'pago', 'jogava', 'diamTeste'].forEach(k => { if (S[k]) fica[k] = S[k]; }); // 2.6: os outros países continuam guardados
   limparTudo(); S = Object.assign(novo(), fica); S.cash = caixaIni() * multG(); S.fil1 = 1; explica = 0;
   zerarContas();
   salvar(); syncAgentes(); selecionar(null); aplicarNomes(); enquadrar();
